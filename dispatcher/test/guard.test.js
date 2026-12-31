@@ -61,7 +61,7 @@ test('no false arrival, confirm loops or wrong referrals', () => {
 });
 
 test('hears the address and city the first time', () => {
-  assert.deepEqual(heard('shain', 'Luis Peña 77 calle Robles Mesquite'), { address: '77 calle Robles Mesquite', city: 'Mesquite' });
+  assert.deepEqual(heard('shain', 'Luis Peña 77 calle Robles Mesquite'), { address: '77 calle Robles Mesquite', city: 'Mesquite', name: 'Luis Peña' });
   assert.deepEqual(heard('shain', 'its 1422 Oak Hollow Dr in Garland'), { address: '1422 Oak Hollow Dr', city: 'Garland' });
   assert.deepEqual(heard('shain', 'call me at 9725550142, I am on Dallas Street'), {});
 });
@@ -89,4 +89,9 @@ test('rules learned from the first blind test', () => {
   assert.ok(!G.isSpanish('I live on Camino Del Rio in Los Altos')); assert.ok(G.isSpanish('sí, mañana en la tarde está bien')); assert.ok(!G.isSpanish('si can you come today to my house'));
   assert.equal(nearCity('shain', 'balch spring'), 'Balch Springs'); assert.equal(nearCity('shain', 'fort worth'), ''); assert.equal(nearCity('shain', 'houston'), '');
   assert.equal(checkPlace('shain', { name: 'Al', address: 'Street number and street name', city: 'Forney' }, 'al forney').length, 1);
+});
+
+test('hears names given with an address, and does not mistake words for names', () => {
+  assert.equal(heard('shain', 'tomorrow at 10 then. Sam Fox 12 Elm St Garland').name, 'Sam Fox'); assert.equal(heard('shain', "yeah this is maria lopez calling").name, 'Maria Lopez');
+  for (const t of ["I'm at 12 Elm St", 'Its 12 Elm St', "i'm having trouble", 'Tuesday 10 works', 'this is about my furnace']) assert.equal(heard('shain', t).name, undefined, t);
 });

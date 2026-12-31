@@ -30,8 +30,8 @@ export const saveConv = (db, c, at) => db.prepare('UPDATE conv SET updated=?,lan
 export const addMsg = (db, conv, role, body, at, extra = {}) => db.prepare('INSERT INTO msg(conv,role,body,at,ms,photo,note) VALUES(?,?,?,?,?,?,?)')
   .bind(conv, role, body, at, extra.ms ?? null, extra.photo || null, extra.note || null).run();
 export const getMsgs = async (db, conv, after = 0) => (await db.prepare('SELECT id,role,body,at,ms,photo,note FROM msg WHERE conv=? AND id>? ORDER BY id').bind(conv, after).all()).results;
-// Tests never take a real opening, and each blind call starts from the same clean calendar.
-export const poolOf = (c) => (c.source === 'live' ? 'live' : c.source === 'test' ? 'test' : `blind:${c.id}`);
+// Tests never take a real opening, and each one starts from the same clean calendar.
+export const poolOf = (c) => (c.source === 'live' ? 'live' : `${c.source}:${c.id}`);
 export const getVisit = (db, conv) => db.prepare("SELECT * FROM visit WHERE conv=? AND status!='canceled' ORDER BY created DESC").bind(conv).first();
 export async function takenSlots(db, conv) {
   const pools = conv.source === 'live' ? ['live'] : ['live', poolOf(conv)];

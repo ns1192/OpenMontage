@@ -47,7 +47,7 @@ export async function turn(env, conv, text, { photo, now, atNow } = {}) {
 
 async function stats(db, source, since) {
   const c = (await db.prepare(`SELECT COUNT(*) n, SUM(channel='call') calls, SUM(channel='call' AND answer_ms<=10000) fast, SUM(service_call) service, SUM(service_call AND outcome IN ('booked')) booked, SUM(service_call AND outcome='dispatched') dispatched, SUM(score='right') good, SUM(score IN('wrong','lost')) wrong FROM conv WHERE source=? AND started>=?`).bind(source, since).first());
-  const v = await db.prepare("SELECT COUNT(*) n, SUM(status='done') done, COALESCE(SUM(revenue),0) revenue FROM visit WHERE pool=? AND status!='canceled' AND created>=?").bind(source, since).first();
+  const v = await db.prepare("SELECT COUNT(*) n, SUM(status='done') done, COALESCE(SUM(revenue),0) revenue FROM visit WHERE pool LIKE ? AND status!='canceled' AND created>=?").bind(source === 'live' ? 'live' : source + ':%', since).first();
   return { ...c, visits: v.n, done: v.done || 0, revenue: v.revenue };
 }
 

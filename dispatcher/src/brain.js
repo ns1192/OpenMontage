@@ -54,6 +54,12 @@ export function heard(brand, said) {
   for (const c of BRANDS[brand].cities) for (const m of t.matchAll(new RegExp(`\\b${c}\\b(?! (st|street|dr|drive|ln|lane|rd|road|ave|blvd|ct|way|trl|trail|circle|pkwy)\\b)`, 'g'))) if (m.index >= at) { at = m.index; out.city = c.replace(/\b\w/g, (x) => x.toUpperCase()); }
   const lines = said.split('\n').reverse();
   for (const l of lines) { const m = l.match(STREET); if (m) { out.address = m[0].trim(); break; } }
+  const NOT = /^(its|it|the|at|on|in|my|address|is|im|we|were|and|also|then|ok|yes|yeah|no|thanks|calle|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|morning|afternoon|january|february|december|heater|furnace|apartment|apt|unit|suite|north|south|east|west|calling|having|looking|trying|not|just|here|going|from|with|good|sorry|about|a|an|so)$/i;
+  for (const l of lines) {
+    const m = l.match(/\b(?:my name(?:'s| is)|name is|name's|this is|i am|i'm|me llamo|mi nombre es|soy)\s+([\p{L}'-]+(?:\s+[\p{L}'-]+)?)/iu) || l.match(/(?:^|[.,!?]\s*)\s*(\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]+)?)[,.]?\s+(?=\d{1,5}\s+\p{L})/u);
+    const words = m && m[1].split(/\s+/).filter((w, i, a) => !NOT.test(w) && !(i && NOT.test(a[0])));
+    if (words?.length) { out.name = words.map((w) => w[0].toUpperCase() + w.slice(1)).join(' '); break; }
+  }
   return out;
 }
 const winText = (id, lang) => WINDOWS.find((w) => w.id === id)[lang === 'es' ? 'es' : 'en'];
@@ -110,6 +116,8 @@ const T = {
   start: { en: (B) => `${B.short}: You're back on. How can we help?`, es: (B) => `${B.short}: Listo, volverá a recibir mensajes. ¿En qué le ayudamos?` },
   help: { en: (B) => `${B.short}: call ${B.phone} for help. Msg & data rates may apply. Reply STOP to opt out.`, es: (B) => `${B.short}: llame al ${B.phone}. Pueden aplicar cargos por mensajes y datos. Responda STOP para no recibir más.` },
   ask: {
+    street: { en: 'Got it. What\'s the street address, with the house number?', es: 'Muy bien. ¿Cuál es la dirección, con el número de casa?' },
+    city: { en: 'Got it. What city is that in?', es: 'Muy bien. ¿En qué ciudad?' },
     name: { en: 'I can help with that. Can I get your name?', es: 'Con gusto le ayudo. ¿Me da su nombre?' },
     address: { en: 'Thanks. What\'s the street address and city?', es: 'Gracias. ¿Cuál es la dirección y la ciudad?' },
     phone: { en: 'And what\'s the best number to reach you?', es: '¿Y cuál es el mejor número para llamarle?' },
@@ -282,7 +290,7 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
     const n = await takeNotes(env, conv, history, now, deadline).catch(() => null);
     if (n) {
       const old = st.notes || {}; st.notes = n;
-      const place = { name: n.name || old.name, address: tidy(/\p{L}{2,}/u.test(n.address) ? n.address : known.address || n.address, n.city || known.city), city: n.city || known.city, issue: n.issue || old.issue, phone: '' };
+      const place = { name: n.name || old.name || known.name, address: tidy(/\p{L}{2,}/u.test(n.address) ? n.address : known.address || n.address, n.city || known.city), city: n.city || known.city, issue: n.issue || old.issue, phone: '' };
       const errs = checkPlace(brand, place, said), risky = !n.declined && (/baby|water/.test(n.risk || '') || !!hzNow || n.need === 'now') && !G.asksPrice(text), slotPick = pickSlot(open, n);
       const x = { now, open, visit, said, brand, lang };
       if (n.need === 'visit' || risky || st.emergency) conv.service_call = 1;
@@ -293,12 +301,24 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
         const r = await runTool(env, conv, { name: 'book_visit', args: { ...place, day: slotPick.day, window: slotPick.win } }, x);
         if (r.reply) return done(prefix + r.reply, r);
       }
+      // They asked for a time that is taken: offer the closest open ones straight away.
+      if (n.day && n.window && !slotPick && !risky && !st.emergency && n.need === 'visit' && !n.declined && !G.asksPrice(text) && st.refused !== `${n.day}${n.window}` && /^\d{4}-\d\d-\d\d$/.test(n.day)) {
+        st.refused = `${n.day}${n.window}`;
+        const near = [...open.filter((o) => o.day === n.day), ...open.filter((o) => o.day > n.day), ...open.filter((o) => o.day < n.day)].slice(0, 2).map((o) => `${dayLabel(o.day, lang)}, ${winText(o.win, lang)}`);
+        if (near.length) return done(prefix + (lang === 'es' ? `Esa hora no está disponible. Tengo ${near.join(' o ')}. ¿Cuál le conviene?` : `That time isn't open. The closest I have is ${near.join(', or ')}. Which works for you?`));
+      }
       const missing = [!place.issue && 'what the problem is', !st.emergency && !risky && !slotPick && 'which open time they want (offer two)', !place.name && 'their name', ...errs.filter((e) => !/name/.test(e)).map((e) => (/address|street/.test(e) ? 'street number and street' : /city is/.test(e) ? 'city' : e)), !digits10(conv.phone) && !/\d{3}\D*\d{3}\D*\d{4}/.test(said) && 'callback number'].filter(Boolean);
       const got = Object.entries({ problem: place.issue, name: place.name, address: place.address, city: place.city, time: slotPick && `${slotPick.day} ${slotPick.win}` }).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('; ');
       need = { got, missing, declined: n.declined };
+      // One thing left and no question to answer: just ask for it.
+      if (missing.length === 1 && !n.declined && !prefix && n.need === 'visit' && !risky && !st.emergency && !G.asksPrice(text) && !/\?|^(what|how|who|why|when|where|is|are|do|does|can|could|will|would|should|qu[eé]|c[oó]mo|cu[aá]ndo|puede)\b/i.test(text.trim()) && st.askedOnly !== missing[0]) {
+        const k = { 'their name': 'name', 'street number and street': 'street', city: 'city', 'callback number': 'phone' }[missing[0]];
+        if (k) { st.askedOnly = missing[0]; return done(L(T.ask[k], lang)); }
+      }
     }
   }
   messages[0].content += need ? `\nNOTES SO FAR: ${need.got || 'nothing yet'}.\nSTILL MISSING: ${need.missing.join('; ') || 'nothing'}. Answer what they just said, ${need.declined ? 'they said no to a visit: do not offer one again.' : 'then ask only for the FIRST missing thing. Never ask for something in the notes.'}` : '';
+  if (prefix) messages[0].content += '\nThe safety advice was ALREADY SAID to the customer just before your reply. Do not repeat any of it. Write ONE short sentence of care plus ONE question.';
   let nudges = 0, acted = new Set(), late = false;
   try {
     for (let i = 0; i < 6; i++) {
