@@ -95,3 +95,9 @@ test('hears names given with an address, and does not mistake words for names', 
   assert.equal(heard('shain', 'tomorrow at 10 then. Sam Fox 12 Elm St Garland').name, 'Sam Fox'); assert.equal(heard('shain', "yeah this is maria lopez calling").name, 'Maria Lopez');
   for (const t of ["I'm at 12 Elm St", 'Its 12 Elm St', "i'm having trouble", 'Tuesday 10 works', 'this is about my furnace']) assert.equal(heard('shain', t).name, undefined, t);
 });
+
+test('expired offers are never quoted', async () => {
+  const { factsOn } = await import('../src/brands.js');
+  assert.match(factsOn('oc', '2026-12-31'), /OFFER: 10% off/); assert.ok(!/10% off|\[until/.test(factsOn('oc', '2027-01-01')));
+  assert.match(factsOn('shain', '2027-01-30'), /\nOFFERS through/); assert.ok(!/OFFERS through/.test(factsOn('shain', '2027-01-31'))); assert.match(factsOn('shain', '2027-01-31'), /TUNE-UP: .*\$49/); assert.ok(!/TUNE-UP:/.test(factsOn('shain', '2027-02-01'))); assert.match(factsOn('shain', '2027-02-28'), /giveaway/); assert.ok(!/giveaway/.test(factsOn('shain', '2027-03-01')));
+});

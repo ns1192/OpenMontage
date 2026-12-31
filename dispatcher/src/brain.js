@@ -1,4 +1,4 @@
-import { BRANDS, WINDOWS } from './brands.js';
+import { factsOn, BRANDS, WINDOWS } from './brands.js';
 import { local, openWindows, windowsText, dayLabel, isAfterHours, dow, addDays } from './time.js';
 import * as G from './guard.js';
 import * as S from './store.js';
@@ -80,7 +80,7 @@ function systemPrompt({ conv, now, open, visit, priceRows, brand, known }) {
   const clock = `${dayLabel(l.day)} ${l.day}, ${((l.h + 11) % 12) + 1}:${String(l.m).padStart(2, '0')} ${l.h < 12 ? 'AM' : 'PM'}`;
   const after = isAfterHours(now);
   return `You are the AI assistant answering ${call ? 'the phone' : 'text messages'} for ${B.name}. You are friendly, calm and quick, like the best front-desk person at a family business.
-${B.facts}
+${factsOn(brand, l.day)}
 SERVICE AREA: ${B.area}.
 ${priceRows.length ? `PRICE RANGES for this kind of problem (installed):\n${priceRows.map(priceLine).join('\n')}\n` : ''}NOW: ${clock} Central.${after ? ` We are outside normal hours (Monday to Friday, 8 to 5).${brand === 'shain' ? ' Someone can still come now: dispatch_now, with the $139 after-hours fee on top of the $49 service call. If it can wait, a weekday visit has no after-hours fee. Offer both.' : ''}` : ''}
 OPEN TIMES (arrival windows):

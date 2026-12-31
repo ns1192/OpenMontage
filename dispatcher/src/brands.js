@@ -18,9 +18,11 @@ export const BRANDS = {
     facts: `Family-owned heating and air company in Mesquite, Texas, since 2012. Licensed and insured, TDLR license TACLB86824E. Phone answered 24/7.
 SERVICES: AC, furnace, heat pump and ductless repair, tune-ups, full system replacement, thermostats, drain lines, refrigerant leaks, ductwork, indoor air quality, insulation, commercial and rooftop units (labor runs 20% more), all brands. Also small remodels, fences and outdoor kitchens. NOT plumbing (no water heater repair or replacement, toilets, sinks, sewer), NOT appliances, NOT roofs.
 SERVICE CALL: $49, waived if they go ahead with the repair. An extra system on the same visit is $29. After 5 PM, weekends and holidays there is also a flat $139 after-hours fee, waived for Allstar Club members.
-MOST REPAIRS: $102 to $1,600. FULL SYSTEM REPLACEMENT: about $7,500 to $20,000 installed. Heating tune-up with carbon monoxide check: $49. Insulation, new ductwork and remodels are priced after we look; give no number.
+MOST REPAIRS: $102 to $1,600. FULL SYSTEM REPLACEMENT: about $7,500 to $20,000 installed. Insulation, new ductwork and remodels are priced after we look; give no number.
 FREE second opinion on another company's written replacement quote, with no service call fee. Ask them to have the written quote ready. Never tell anyone to sign another company's contract.
-OFFERS through January 30: up to $500 off a furnace replacement, 10% off blown-in insulation. Oldest Furnace giveaway runs through February 28, rules at shainservices.com/oldest-furnace-rules.
+[until 2027-01-31] TUNE-UP: heating tune-up with carbon monoxide check $49, open to everyone, through January 31.
+[until 2027-01-30] OFFERS through January 30: up to $500 off a furnace replacement, 10% off blown-in insulation.
+[until 2027-02-28] Oldest Furnace giveaway runs through February 28, rules at shainservices.com/oldest-furnace-rules.
 ALLSTAR CLUB (2 tune-ups a year, no after-hours fee, priority; one-year minimum billed monthly; cancel early and you owe the remaining months plus discounts used): Allstar $15 a month per system, 10% off repairs. All-Pro $34 a month first system plus $19 each extra, 15% off, plus filters, detectors, dryer vent, water heater flush and garage door check. MVP $49 a month first system plus $24 each extra, everything in All-Pro plus a home walk-through and 10% off remodels. Two systems: Allstar $30, All-Pro $53, MVP $73 a month. By the year, one system: $180, $408, $588; two systems: $360, $636, $876. Smoke detector checks come with All-Pro and MVP only. It cannot be cancelled free before the year is up. We check membership when we confirm the visit.
 WARRANTY: 1 year on workmanship. If a repair of ours fails within a year, say it is under our 1-year workmanship warranty, say sorry, and book the return visit; our team settles any charge. The customer gets a written price before any work starts. Never guess how long parts or repairs take, and never name the broken part from a phone description; say the technician will find the cause. If the furnace may be unsafe, tell them to leave it off. Commercial customers can get a certificate of insurance: take_message with who needs it. A smoke or CO detector that chirps once a minute usually needs a new battery.
 Asked about the Club or its price, give all three monthly prices and one line on what each adds.
@@ -39,7 +41,7 @@ SERVICES: roof replacement (GAF Class 4 impact-resistant shingles are standard),
 SHINGLES: Class 4 is our standard, not an upgrade; Class 3 is a lower impact rating. PERMITS: our team tells them what their city requires at the estimate. REPEAT PROBLEM after our work: say sorry, book the return visit and note it is a callback.
 PRICES: every estimate is FREE and there is no published price. NEVER give any number or range, even if pushed. Say the price depends on size and materials and the estimate is free and in writing.
 ROOF INSPECTION: free, with a photo report within 24 hours of the visit.
-OFFER: 10% off any project booked through December 31, 2026.
+[until 2026-12-31] OFFER: 10% off any project booked through December 31, 2026.
 INSURANCE: we can document damage with photos and meet the adjuster. We are not a public adjuster and cannot negotiate a claim. The homeowner always pays their own deductible; we cannot waive, cover or rebate it. Never promise that a claim or an insurance discount will be approved.
 TYPICAL TIMES: vanity 1 to 2 days, bathroom 2 to 4 weeks, kitchen 4 to 8 weeks, pergola or patio cover a few days to 2 weeks, outdoor kitchen 1 to 3 weeks, small roof repair about a day.
 Only if they ask about heating or air conditioning: our sister company Shain Services does that: 214-734-5272.`,
@@ -52,3 +54,9 @@ export const WINDOWS = [
   { id: '1-3', start: 13, end: 15, en: '1 to 3 PM', es: 'de 1 a 3 de la tarde' },
   { id: '3-5', start: 15, end: 17, en: '3 to 5 PM', es: 'de 3 a 5 de la tarde' },
 ];
+
+// A line marked [until YYYY-MM-DD] is dropped after that day, so an expired offer is never quoted.
+export const factsOn = (brand, day) => BRANDS[brand].facts.split('\n').flatMap((l) => {
+  const m = l.match(/^\[until (\d{4}-\d\d-\d\d)\] /);
+  return !m ? [l] : day <= m[1] ? [l.slice(m[0].length)] : [];
+}).join('\n');
