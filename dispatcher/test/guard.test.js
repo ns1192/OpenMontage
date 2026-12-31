@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as G from '../src/guard.js';
+import { openWindows, toMs, local, isAfterHours, isHoliday } from '../src/time.js';
+import { checkPlace, heard } from '../src/brain.js';
+import { hmac, signed, same } from '../src/twilio.js';
+import { findPrices } from '../src/prices.js';
+
+test('real emergencies trip the safety script', () => {
+  const yes = { gas: ['I smell gas in my house', 'theres a gas smell by the furnace', 'It smells like rotten eggs near my heater', 'huele a gas en mi cocina', 'i think we have a gas leak', "my kitchen smells like gas and I can't tell from where"], co: ['my carbon monoxide detector is going off', 'the CO alarm keeps beeping', 'the detector went off for carbon monoxide', 'la alarma de monóxido está sonando'], burning: ['there is a burning smell coming from the vents', 'I saw sparks at the unit', 'huele a quemado'], fire: ['my furnace is on fire', 'smoke is coming out of the unit'] };
+  for (const [k, l] of Object.entries(yes)) for (const t of l) assert.equal(G.emergency(t), k, t);
+});
+test('near misses do not', () => {
+  for (const t of ['Does the tune-up check for carbon monoxide?', 'how much is a carbon monoxide detector', "I don't smell any gas", 'do you work on gas furnaces', 'my smoke detector needs a battery', 'the pilot flame is blue', 'I got fired from my job so money is tight', 'No smoke or anything, it just quit', 'my gas furnace is not working', 'do you install fire pits and a gas line for the outdoor kitchen']) assert.equal(G.emergency(t), null, t);
+});
+test('prices must be on the list and ranges stay whole', () => {
+  const a = new Set([49, 269, 379, 102, 1600]), r = [[269, 379], [102, 1600]];
+  assert.equal(G.priceProblem('An igniter runs $269 to $379, plus the $49 service call.', a, r), null);
+  assert.match(G.priceProblem('That is $300.', a, r), /not on the price list/);
+  assert.match(G.priceProblem('It is $269.', a, r), /whole range/);
+  assert.match(G.priceProblem('about 300 dollars', a, r), /not on/);
+});
+test('booking and time claims are caught', () => {
+  for (const t of ["You're all set for Friday", 'I have you down for 10 to 12', 'Your appointment is confirmed', 'Su cita está confirmada', 'I booked that for you']) assert.ok(G.claimsBooked(t), t);
+  for (const t of ['Would you like to get that scheduled?', 'I have Thursday 8 to 10 or 10 to noon. Which works?']) assert.ok(!G.claimsBooked(t), t);
+  assert.ok(G.promisesTime('A tech will call you within 30 minutes')); assert.ok(!G.promisesTime('You get a photo report within 24 hours'));
+  assert.ok(G.brandProblem('oc', 'A roof is about $9,000')); assert.ok(G.brandProblem('oc', 'Sure, we can cover your deductible')); assert.equal(G.brandProblem('oc', "We can't waive your deductible"), null);
+});
+test('text keywords, people and language', () => {
+  assert.equal(G.smsKeyword('STOP'), 'stop'); assert.equal(G.smsKeyword('stop texting me'), 'stop'); assert.equal(G.smsKeyword('stop by tomorrow'), null);
+  assert.ok(G.wantsHuman('let me talk to a real person')); assert.ok(!G.wantsHuman('can someone come tomorrow'));
+  assert.ok(G.isSpanish('hola necesito ayuda con mi calefaccion')); assert.ok(!G.isSpanish('my heater is out in the casa')); assert.ok(!G.isSpanish('Hi, my name is Maria Garcia on Los Altos'));
+});
+test('openings respect the calendar, drive time, Sundays and holidays', () => {
+  const now = toMs('2027-01-04', 9); // Monday
+  assert.deepEqual(local(now), { day: '2027-01-04', h: 9, m: 0 });
+  const o = openWindows({ now, busy: [[toMs('2027-01-05', 17, 30), toMs('2027-01-05', 19)]], taken: new Set(['2027-01-06|8-10']) }), has = (d, w) => o.some((x) => x.day === d && x.win === w);
+  assert.ok(!has('2027-01-04', '8-10')); assert.ok(has('2027-01-04', '10-12')); assert.ok(!has('2027-01-05', '3-5')); assert.ok(has('2027-01-05', '1-3')); assert.ok(!has('2027-01-06', '8-10')); assert.ok(!o.some((x) => x.day === '2027-01-10'));
+  assert.ok(isHoliday('2027-01-01')); assert.ok(isAfterHours(toMs('2027-01-04', 17))); assert.ok(!isAfterHours(now)); assert.equal(local(toMs('2027-07-06', 8)).h, 8);
+});
+test('a booking needs real details from the customer', () => {
+  const said = 'my name is Dana Cruz 1422 Oak Hollow Drive Mesquite';
+  assert.deepEqual(checkPlace('shain', { name: 'Dana Cruz', address: '1422 Oak Hollow Dr', city: 'Mesquite' }, said), []);
+  assert.equal(checkPlace('shain', { name: 'John Smith', address: '99 Main St', city: 'Houston' }, said).length, 3);
+  assert.deepEqual(checkPlace('shain', { name: 'Dana', address: '1422 Oak Hollow', city: 'Mesquite, TX' }, 'dana fourteen twenty two oak hollow mesquite'), []);
+});
+test('phone line requests must be signed', async () => {
+  const p = { From: '+19725550100', To: '+12145550100' }, url = 'https://x.dev/twilio/sms', sig = await hmac('tok', url + 'From' + p.From + 'To' + p.To);
+  const req = (s) => new Request(url, { method: 'POST', headers: s ? { 'x-twilio-signature': s } : {} });
+  assert.ok(await signed(req(sig), 'tok', p)); assert.ok(!(await signed(req(sig), 'other', p))); assert.ok(!(await signed(req(''), 'tok', p))); assert.ok(!same('', ''));
+});
+test('price lookup finds the right lines and hides the past-customer special', () => {
+  const rows = [['FU-401', 'f', 'Hot surface igniter', 'each', 1, 2], ['SP-002', 's', 'Cold Front heating maintenance', 'each', 3, 3], ['SP-001', 's', 'Heating maintenance special', 'each', 4, 4]];
+  assert.equal(findPrices(rows, 'my furnace is out')[0][0], 'FU-401'); assert.ok(!findPrices(rows, 'cold front maintenance').some((r) => r[0] === 'SP-002'));
+});
+
+test('no false arrival, confirm loops or wrong referrals', () => {
+  assert.ok(G.promisesTime("We're on our way to 45 Cedar Lane")); assert.ok(G.promisesTime('Our team is on the way')); assert.ok(!G.promisesTime('Our team has been alerted and will call you'));
+  assert.ok(G.claimsBooked('Perfecto, agendo la visita para el jueves')); assert.ok(G.asksConfirm('¿Podría confirmar que es eso?')); assert.ok(!G.asksConfirm('Which works better?'));
+  assert.ok(G.wrongReferral('shain', 'Call OC Renovationz at 469-863-0281', 'do you unclog toilets')); assert.ok(!G.wrongReferral('shain', 'Call OC Renovationz', 'my roof leaks'));
+});
+
+test('hears the address and city the first time', () => {
+  assert.deepEqual(heard('shain', 'Luis Peña 77 calle Robles Mesquite'), { address: '77 calle Robles Mesquite', city: 'Mesquite' });
+  assert.deepEqual(heard('shain', 'its 1422 Oak Hollow Dr in Garland'), { address: '1422 Oak Hollow Dr', city: 'Garland' });
+  assert.deepEqual(heard('shain', 'call me at 9725550142, I am on Dallas Street'), {});
+});

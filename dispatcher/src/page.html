@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Shain Dispatch</title>
+<style>
+:root{--ink:#0b1430;--navy:#0a1536;--navy2:#16245a;--gold:#ffc55c;--bg:#f3f5fa;--card:#fff;--line:#dbe0ec;--mute:#566080;--ok:#12734a;--okbg:#e2f4ea;--bad:#b3261e;--badbg:#fdeceb;--warn:#7a4b00;--warnbg:#fff2d6;--r:12px}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;min-height:44px;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+button.p{background:var(--navy);color:#fff;border-color:var(--navy)}button.g{background:var(--gold);border-color:var(--gold);color:#1d1400}
+:focus-visible{outline:3px solid #2f6bff;outline-offset:2px}
+input,textarea,select{border:1px solid #aab3c9;border-radius:10px;padding:10px 12px;background:#fff;width:100%;min-height:44px}
+label{font-weight:600;font-size:14px;display:block;margin:10px 0 4px}
+header{background:var(--navy);color:#fff;padding:14px 20px 0;position:sticky;top:0;z-index:5}
+.bar{max-width:1180px;margin:auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}h2{font-size:21px;margin:0 0 6px;letter-spacing:-.01em;text-wrap:balance}h3{font-size:16px;margin:0 0 4px}
+.line{font-size:14px;margin-left:auto;color:#c9d2ec}.line b{color:var(--gold)}
+nav{max-width:1180px;margin:8px auto 0;display:flex;gap:2px;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:#c9d2ec;padding:10px 14px;white-space:nowrap}
+nav button[aria-selected=true]{color:#fff;border-color:var(--gold)}
+nav i{font-style:normal;background:var(--gold);color:#1d1400;border-radius:9px;padding:0 7px;font-size:13px;margin-left:6px}
+main{max-width:1180px;margin:auto;padding:22px 20px 60px}
+.mute{color:var(--mute)}.sm{font-size:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.try{display:grid;grid-template-columns:minmax(320px,430px) 1fr;gap:28px;align-items:start}
+.phone{background:#fff;border:1px solid var(--line);border-radius:22px;overflow:hidden;display:flex;flex-direction:column;height:min(680px,calc(100vh - 150px));min-height:480px;box-shadow:0 10px 30px #0a153614}
+.ptop{padding:12px 14px;color:#fff;background:var(--brand,#0b3a75);display:flex;gap:10px;align-items:center}.ptop b{display:block;line-height:1.2}.ptop small{opacity:.85}
+.ptop button{margin-left:auto;background:#ffffff22;color:#fff;border-color:#ffffff55;padding:6px 12px;min-height:40px}
+.chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.m{max-width:84%;padding:9px 13px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}.m img{display:block;max-width:100%;border-radius:10px;margin-bottom:4px}
+.customer{align-self:flex-end;background:var(--navy2);color:#fff;border-bottom-right-radius:5px}.agent,.owner{align-self:flex-start;background:#e9edf6;border-bottom-left-radius:5px}.owner{background:#fff2d6}
+.system{align-self:center;font-size:13.5px;background:#fff;border:1px solid var(--line);color:var(--mute);border-radius:10px;max-width:94%}
+.m small{display:block;opacity:.75;font-size:12px;margin-top:2px}
+.compose{border-top:1px solid var(--line);padding:10px;display:flex;gap:8px;align-items:flex-end}.compose textarea{resize:none;height:46px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.ideas{display:grid;gap:8px;margin:12px 0 22px}.ideas button{text-align:left;font-weight:500}
+.callbox{padding:14px;text-align:center;border-top:1px solid var(--line)}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#aab3c9;margin-right:8px}.dot.on{background:#1fa463;animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 7px #1fa46333}}
+.inbox{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}.list{padding:0;overflow:hidden;max-height:74vh;overflow-y:auto}
+.item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;font-weight:400;padding:12px 14px}.item[aria-current=true]{background:#e9eefb}.item b{display:flex;gap:8px;align-items:center}.item time{margin-left:auto;font-weight:400;font-size:13px;color:var(--mute)}
+.item p{margin:2px 0 4px;color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:12.5px;font-weight:600;border-radius:7px;padding:1px 8px;background:#e9edf6;display:inline-block}.ok{background:var(--okbg);color:var(--ok)}.badt{background:var(--badbg);color:var(--bad)}.warn{background:var(--warnbg);color:var(--warn)}
+.thread{display:flex;flex-direction:column;gap:8px;max-height:52vh;overflow-y:auto;padding:12px 2px}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin:14px 0 26px}.nums .card b{font-size:30px;display:block;line-height:1.15;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13.5px;color:var(--mute)}.scroll{overflow-x:auto}
+.need{margin-bottom:14px}.need summary{display:flex;gap:10px;align-items:center;cursor:pointer;font-weight:650;list-style:none}.need summary::-webkit-details-marker{display:none}.need summary .tag{margin-left:auto;flex:none}.need .in{padding-top:10px;max-width:680px}
+pre{white-space:pre-wrap;background:#eef1f8;border-radius:10px;padding:12px;font-size:13.5px;max-height:220px;overflow:auto}ol{padding-left:22px}li{margin:4px 0}
+#gate{max-width:460px;margin:60px auto}.msg{min-height:22px;font-size:14px;margin:8px 0 0}.err{color:var(--bad)}.good{color:var(--ok)}
+@media(max-width:860px){.try,.inbox{grid-template-columns:1fr}header{padding:12px 14px 0}main{padding:16px 14px 50px}.line{margin-left:0;width:100%}.phone{height:min(620px,78vh);min-height:430px}.inbox.open .list{display:none}.inbox:not(.open) #detail{display:none}.list{max-height:none}.try .side{order:2}.phone{height:min(520px,66vh);min-height:380px}}
+@media(min-width:861px){#back{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style></head><body>
+<header><div class="bar"><h1>Shain Dispatch</h1><div class="line" id="line"></div></div>
+<nav role="tablist" id="tabs"><button role="tab" data-t="try">Try it</button><button role="tab" data-t="inbox">Inbox</button><button role="tab" data-t="results">Results</button><button role="tab" data-t="setup">Go live<i id="needn" hidden></i></button></nav></header>
+<main>
+<div id="gate" class="card" hidden><h2>Open your private link</h2><p>This page holds customer calls, so it only opens with the private link you were sent. If you have the access key, paste it here.</p><label for="key">Access key</label><input id="key" type="password" autocomplete="off"><p><button class="p" id="keygo">Open</button></p><p class="msg err" id="keymsg"></p></div>
+
+<section id="try" class="try" hidden>
+ <div class="phone" id="phone"><div class="ptop"><div><b id="pname"></b><small id="pmode">Text conversation</small></div><button id="again">Start over</button></div>
+  <div class="chat" id="chat" aria-live="polite"></div>
+  <div class="callbox" id="callbox" hidden><p id="callstate" style="margin:0 0 10px"><span class="dot" id="dot"></span><span id="calltxt">Ready when you are</span></p><button class="g" id="callbtn">Start the call</button></div>
+  <form class="compose" id="compose"><input type="file" id="file" accept="image/*" hidden><button type="button" id="photo" aria-label="Attach a photo">Photo</button><textarea id="text" aria-label="Your message" placeholder="Message"></textarea><button class="p" id="send">Send</button></form></div>
+ <div class="side"><h2>Be the customer</h2><p class="mute">Text it, or press Call and talk. This runs the real dispatcher against your calendar openings and price ranges. Nothing here books a real visit or texts anyone.</p>
+  <div class="row"><div class="seg" id="brand" role="group" aria-label="Company"><button data-b="shain">Shain</button><button data-b="oc">OC Renovationz</button></div><div class="seg" id="mode" role="group" aria-label="Text or call"><button data-m="text">Text</button><button data-m="call">Call</button></div></div>
+  <h3 style="margin-top:20px">Tap one to start</h3><div class="ideas" id="ideas"></div>
+  <div id="voiceopt" hidden><label style="font-weight:500"><input type="checkbox" id="natural" style="width:auto;min-height:0;margin-right:8px">Use the natural voice. Uses more of the daily allowance, so leave it off for long tests.</label></div>
+  <p class="sm mute" id="usage"></p></div>
+</section>
+
+<section id="inbox" hidden><div class="row" style="margin-bottom:14px"><div class="seg" id="src" role="group" aria-label="Which conversations"><button data-s="live">Real customers</button><button data-s="test">My tests</button><button data-s="blind">Blind test</button></div><span class="mute sm" id="srcnote"></span></div>
+ <div class="inbox" id="ibox"><div class="card list" id="list"></div><div class="card" id="detail"></div></div></section>
+
+<section id="results" hidden></section>
+<section id="setup" hidden></section>
+</main>
+<script>
+'use strict';
+const $=(s)=>document.querySelector(s),h=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p)){if(v==null||v===false)continue;if(a==='on')for(const[n,f]of Object.entries(v))e.addEventListener(n,f);else if(a==='class')e.className=v;else if(a in e&&a!=='list')e[a]=v;else e.setAttribute(a,v)}e.append(...k.flat().filter((x)=>x!=null&&x!==false));return e};
+let KEY='';try{const m=location.hash.match(/k=([\w-]+)/);if(m){localStorage.setItem('k',m[1]);history.replaceState(null,'',location.pathname)}KEY=localStorage.getItem('k')||''}catch{const m=location.hash.match(/k=([\w-]+)/);KEY=m?m[1]:''}
+async function api(p,body){let r;try{r=await fetch('/api/'+p,{method:body?'POST':'GET',headers:{'x-key':KEY,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})}catch{throw new Error('No connection. Check your internet and try again.')}
+ if(r.headers.get('content-type')?.includes('audio'))return r.blob();const j=await r.json().catch(()=>({error:'No answer from the server. Try again.'}));if(!r.ok){const e=new Error(j.error);e.code=r.status;throw e}return j}
+let O=null,tab='try',brand='shain',mode='text',conv=null,busy=false,src='test',openId=null;
+const OUT={booked:['Booked','ok'],dispatched:['Sent to team now','warn'],message:['Message taken',''],handoff:['Passed to a person','warn'],canceled:['Canceled',''],opted_out:['Opted out',''],missed:['Missed','badt'],answered:['Answered','']};
+const tag=(o)=>{const[t,c]=OUT[o]||['Open',''];return h('span',{class:'tag '+c},t)};
+const when=(t)=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})};
+const ph=(p)=>p&&p.length===10?`(${p.slice(0,3)}) ${p.slice(3,6)}-${p.slice(6)}`:p||'No caller ID';
+
+/* tabs */
+function show(t){tab=t;for(const b of document.querySelectorAll('#tabs button'))b.setAttribute('aria-selected',b.dataset.t===t);for(const s of['try','inbox','results','setup'])$('#'+s).hidden=s!==t;if(t!=='try')hang();if(t==='inbox')loadInbox();if(t==='results')results();if(t==='setup')setup();scrollTo(0,0)}
+$('#tabs').addEventListener('click',(e)=>{const b=e.target.closest('button');if(b)show(b.dataset.t)});
+
+/* try it */
+const IDEAS={shain:['My heater quit and it’s blowing cold air. How much is this going to cost me?','I smell gas by my furnace','¿Cuánto cuesta el mantenimiento de la calefacción?','Got a $14,000 quote to replace my system. Can you beat it?','What do I get with the Allstar Club?'],oc:['My roof is leaking after the storm','How much for a new roof? Just give me a ballpark','Can you cover my deductible?','Necesito remodelar mi baño']};
+function bubble(role,text,o={}){const e=h('div',{class:'m '+role});if(o.photo)e.append(h('img',{src:o.photo,alt:'Photo sent by the customer'}));if(text)e.append(text);if(o.small)e.append(h('small',{},o.small));return e}
+function put(...a){const e=bubble(...a);$('#chat').append(e);$('#chat').scrollTop=1e9;return e}
+function reset(){hang();conv=null;$('#chat').replaceChildren();const B=O.brands[brand];$('#phone').style.setProperty('--brand',B.color);$('#pname').textContent=B.short;$('#pmode').textContent=mode==='call'?'Phone call':'Text conversation';$('#callbox').hidden=mode!=='call';$('#compose').hidden=mode==='call';$('#voiceopt').hidden=mode!=='call';
+ for(const b of $('#brand').children)b.setAttribute('aria-pressed',b.dataset.b===brand);for(const b of $('#mode').children)b.setAttribute('aria-pressed',b.dataset.m===mode);
+ $('#ideas').replaceChildren(...IDEAS[brand].map((t)=>h('button',{on:{click:()=>{if(busy)return;if(mode==='call'){mode='text';reset()}say(t)}}},t)));
+ if(mode==='text')put('system','You are texting '+B.short+' as a new customer.')}
+$('#brand').onclick=(e)=>{if(e.target.dataset.b&&!busy){brand=e.target.dataset.b;reset()}};$('#mode').onclick=(e)=>{if(e.target.dataset.m&&!busy){mode=e.target.dataset.m;reset()}};$('#again').onclick=()=>{if(!busy)reset()};
+let me='';for(let i=0;i<4;i++)me+=Math.floor(Math.random()*10);
+async function say(text,photo){if(busy||(!text&&!photo))return;busy=true;$('#send').disabled=true;put('customer',text,{photo});const w=put('agent','…');
+ try{const r=await api('turn',{conv,brand,channel:mode,text,photo,phone:'972555'+me});conv=r.conv;w.remove();if(r.reply)put('agent',r.reply,{small:(r.ms/1000).toFixed(1)+' seconds'});
+  if(r.note)put('system','Read from the photo: '+r.note);if(r.emergency)put('system','For a real customer, your phone would ring and get a text right now.');else if(r.handoff)put('system',mode==='call'?'For a real caller, your phone would ring now.':'For a real customer, you would get a text now.');
+  if(r.text)put('system','Text they would get: '+r.text.body);if(r.booked)put('system','Test booking saved. See it under Inbox, My tests.');return r}
+ catch(e){w.remove();put('system',e.message);if(e.code===401)gate()}finally{busy=false;$('#send').disabled=false}}
+$('#compose').onsubmit=(e)=>{e.preventDefault();const t=$('#text').value.trim();if(!t||busy)return;$('#text').value='';say(t)};
+$('#text').onkeydown=(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#compose').requestSubmit()}};
+$('#photo').onclick=()=>$('#file').click();
+$('#file').onchange=async(e)=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const im=await createImageBitmap(f),s=Math.min(1,900/Math.max(im.width,im.height)),c=h('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);const t=$('#text').value.trim();$('#text').value='';say(t,c.toDataURL('image/jpeg',.8))}catch{put('system','That photo could not be opened. Try a JPG or PNG.')}};
+
+/* call: listens, stops at a pause, answers out loud */
+let call=null;
+const state=(t,on)=>{$('#calltxt').textContent=t;$('#dot').classList.toggle('on',!!on)};
+function hang(){if(!call)return;const c=call;call=null;c.src?.disconnect();c.node?.disconnect();c.stream?.getTracks().forEach((t)=>t.stop());c.ctx?.close();try{speechSynthesis.cancel()}catch{}c.audio?.pause();state('Call ended');$('#callbtn').textContent='Start the call'}
+async function speak(text,lang){if($('#natural').checked){try{const b=await api('speak',{text,lang});if(!call)return;const a=new Audio(URL.createObjectURL(b));call.audio=a;await a.play();await new Promise((r)=>{a.onended=a.onerror=a.onpause=r});return}catch{}}
+ if(!('speechSynthesis'in window))return;await new Promise((r)=>{const u=new SpeechSynthesisUtterance(text);u.lang=lang==='es'?'es-US':'en-US';const v=speechSynthesis.getVoices().filter((x)=>x.lang.replace('_','-').startsWith(lang==='es'?'es':'en-US'));u.voice=v.find((x)=>/natural|samantha|google|paulina/i.test(x.name))||v[0]||null;u.rate=1.05;u.onend=u.onerror=r;setTimeout(r,2500+text.length*90);speechSynthesis.speak(u)})}
+function wav(chunks,rate){let n=0;for(const c of chunks)n+=c.length;const k=rate/16000,m=Math.floor(n/k),all=new Float32Array(n);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}const d=new DataView(new ArrayBuffer(44+m*2)),w=(p,s)=>{for(let i=0;i<s.length;i++)d.setUint8(p+i,s.charCodeAt(i))};w(0,'RIFF');d.setUint32(4,36+m*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,16000,true);d.setUint32(28,32000,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,m*2,true);for(let i=0;i<m;i++)d.setInt16(44+i*2,Math.max(-1,Math.min(1,all[Math.floor(i*k)]))*32767,true);const b=new Uint8Array(d.buffer);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
+$('#callbtn').onclick=async()=>{if(call){hang();return}$('#chat').replaceChildren();conv=null;const c=call={buf:[],loud:0,quiet:0,talk:false,hold:true};$('#callbtn').textContent='Hang up';state('Connecting');
+ try{c.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch{hang();state('Allow the microphone for this page, then try again.');return}
+ if(call!==c){c.stream.getTracks().forEach((t)=>t.stop());return}
+ c.ctx=new AudioContext();await c.ctx.resume();c.src=c.ctx.createMediaStreamSource(c.stream);c.node=c.ctx.createScriptProcessor(4096,1,1);let floor=.006;
+ c.node.onaudioprocess=(e)=>{if(call!==c||c.hold)return;const d=e.inputBuffer.getChannelData(0);let s=0;for(let i=0;i<d.length;i++)s+=d[i]*d[i];const r=Math.sqrt(s/d.length),step=d.length/c.ctx.sampleRate,on=r>Math.max(.012,floor*2.6);if(!on)floor=floor*.95+r*.05;
+  c.buf.push(new Float32Array(d));if(on){c.loud+=step;c.quiet=0;if(c.loud>.2)c.talk=true}else{c.quiet+=step;if(!c.talk){c.loud=0;while(c.buf.length>5)c.buf.shift()}}if(c.talk&&(c.quiet>.9||c.buf.length*step>25))heard(c)};
+ c.src.connect(c.node);c.node.connect(c.ctx.destination);const g=O.brands[brand].greeting;put('agent',g);state('Speaking');await speak(g,'en');listen(c)};
+function listen(c){if(call!==c)return;c.buf=[];c.loud=c.quiet=0;c.talk=false;c.hold=false;state('Listening. Go ahead and talk.',true)}
+async function heard(c){c.hold=true;state('Thinking');const a=wav(c.buf,c.ctx.sampleRate);try{const r=await api('listen',{audio:a});if(call!==c)return;if(!r.text){listen(c);return}const t=await say(r.text);if(call!==c)return;if(t?.reply){state('Speaking');await speak(t.reply,t.lang)}if(t?.handoff){hang();state('Passed to a person');return}}catch(e){put('system',e.message)}listen(c)}
+
+/* inbox */
+async function loadInbox(){for(const b of $('#src').children)b.setAttribute('aria-pressed',b.dataset.s===src);$('#srcnote').textContent=src==='live'?'':src==='test'?'Calls and texts you made on this page.':'50 scripted calls written by a separate tester.';
+ let r;try{r=await api('inbox?source='+src)}catch(e){$('#list').replaceChildren(h('p',{class:'err',style:'padding:14px'},e.message));return}
+ if(!r.rows.length){$('#list').replaceChildren(h('p',{class:'mute',style:'padding:14px;margin:0'},src==='live'?'No customer calls yet. They show up here as soon as a phone number is connected under Go live.':'Nothing here yet.'))}else $('#list').replaceChildren(...r.rows.map((c)=>h('button',{class:'item','aria-current':String(c.id===openId),on:{click:()=>openConv(c.id)}},h('b',{},c.name||ph(c.phone),c.alerts&&['dispatched','handoff','message'].includes(c.outcome)?h('span',{class:'tag badt'},'Needs you'):null,h('time',{},when(c.updated))),h('p',{},c.last||''),tag(c.outcome),' ',h('span',{class:'tag'},O.brands[c.brand].short),' ',h('span',{class:'tag'},c.channel==='call'?'Call':'Text'),c.lang==='es'?h('span',{class:'tag',style:'margin-left:4px'},'Español'):null)));
+ if(!openId)$('#detail').replaceChildren(h('p',{class:'mute',style:'margin:0'},'Pick a conversation to read it.'))}
+$('#src').onclick=(e)=>{if(e.target.dataset.s){src=e.target.dataset.s;openId=null;$('#ibox').classList.remove('open');loadInbox()}};
+async function openConv(id){openId=id;$('#ibox').classList.add('open');for(const e of document.querySelectorAll('.item'))e.setAttribute('aria-current','false');let d;try{d=await api('conv?id='+id)}catch(e){$('#detail').replaceChildren(h('p',{class:'err'},e.message));return}if(openId!==id)return;
+ const c=d.conv,v=d.visit,act=(p,b,ok)=>async(e)=>{e.target.disabled=true;try{const r=await api(p,b);await openConv(id);loadInbox();const m=r.review||ok;if(m)$('#dmsg').textContent=m}catch(x){$('#dmsg').textContent=x.message;e.target.disabled=false}};
+ const rev=h('input',{type:'number',min:0,step:'0.01',placeholder:'Job total, $',style:'width:150px','aria-label':'Job total in dollars'});
+ const note=h('input',{placeholder:'What should it have said? (optional)',value:c.score_note||'','aria-label':'Note'}),rep=h('input',{placeholder:'Reply as yourself','aria-label':'Reply as yourself'});
+ $('#detail').replaceChildren(...[h('button',{id:'back',on:{click:()=>{$('#ibox').classList.remove('open');openId=null;loadInbox()}}},'Back to list'),h('div',{class:'row',style:'margin:6px 0'},h('h2',{style:'margin:0'},v?.name||ph(c.phone)),tag(c.outcome)),h('p',{class:'mute sm',style:'margin:0'},`${O.brands[c.brand].short}, ${c.channel==='call'?'call':'text'}, ${new Date(c.started).toLocaleString()}, ${ph(c.phone)}`),
+ v?h('div',{class:'card',style:'margin-top:12px;background:#f8fafd'},h('h3',{},v.when),h('p',{style:'margin:0'},`${v.address}, ${v.city}. ${v.issue||''}`),h('p',{class:'sm mute',style:'margin:4px 0 8px'},{tentative:'Waiting for you to confirm',confirmed:'Confirmed',done:'Done'+(v.revenue!=null?', $'+v.revenue:''),canceled:'Canceled'}[v.status]),v.status==='tentative'||v.status==='confirmed'?h('div',{class:'row'},v.status==='tentative'?h('button',{class:'p',on:{click:act('visit',{id:v.id,do:'confirm'},'Confirmed.')}},'Confirm'):null,rev,h('button',{on:{click:(e)=>act('visit',{id:v.id,do:'done',revenue:rev.value})(e)}},'Job done, ask for review'),h('button',{on:{click:act('visit',{id:v.id,do:'cancel'},'Canceled.')}},'Cancel visit')):null):null,
+ h('div',{class:'thread'},d.msgs.map((m)=>bubble(m.role,m.body,{photo:m.photo,small:m.role==='agent'&&m.ms?(m.ms/1000).toFixed(1)+' seconds':m.role==='customer'&&m.note?'Photo: '+m.note:''}))),
+ c.source==='live'&&c.channel==='text'?h('div',{class:'row',style:'flex-wrap:nowrap'},rep,h('button',{class:'p',on:{click:(e)=>act('reply',{id,text:rep.value},'Sent. The AI stays quiet in this conversation until you hand it back.')(e)}},'Send')):null,
+ c.takeover?h('p',{},h('button',{on:{click:act('takeover',{id,on:false},'The AI is answering again.')}},'Hand back to the AI')):null,
+ h('h3',{style:'margin-top:14px'},'How did it do?'),note,h('div',{class:'row',style:'margin-top:8px'},[['right','Good answer'],['wrong','Wrong answer'],['lost','Lost the job']].map(([k,t])=>h('button',{class:c.score===k?'p':'',on:{click:(e)=>act('score',{id,score:k,note:note.value},'Saved.')(e)}},t)),d.alerts.some((a)=>!a.done)?h('button',{on:{click:act('alertdone',{id},'Cleared.')}},'I handled it'):null),h('p',{class:'msg',id:'dmsg'})].filter(Boolean));$('.thread').scrollTop=0;if(innerWidth<861)scrollTo(0,0)}
+
+/* results */
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'No calls yet';
+function results(){const L=O.live,B=O.blind,num=(t,v,g)=>h('div',{class:'card'},h('span',{class:'sm mute'},t),h('b',{},v),h('span',{class:'sm'},g));
+ const days=L.since?Math.floor((Date.now()-L.since)/864e5):0;
+ $('#results').replaceChildren(h('h2',{},'Real customers, last 30 days'),h('p',{class:'mute'},L.n?`Day ${days} of 30. Tests are never counted here.`:'The 30-day clock starts with the first real call. Tests are never counted here.'),
+ h('div',{class:'nums'},num('Calls answered in 10 seconds',pct(L.fast,L.calls),'Goal 95% or more'),num('Service calls booked',pct(L.booked,L.service),'Goal 70% or more'),num('Visits booked',String(L.visits||0),`${L.done||0} marked done`),num('Booked revenue','$'+Math.round(L.revenue||0).toLocaleString(),'From job totals you enter')),
+ h('h2',{},'Blind test'),B?h('div',{},h('p',{},B.summary),h('div',{class:'nums'},B.numbers.map((n)=>num(n.t,n.v,n.g))),h('div',{class:'card scroll'},h('table',{},h('thead',{},h('tr',{},['Call','Type','Expected','Result'].map((x)=>h('th',{},x)))),h('tbody',{},B.rows.map((r)=>h('tr',{},h('td',{},r.id),h('td',{},r.type),h('td',{},r.want),h('td',{},h('span',{class:'tag '+(r.pass?'ok':'badt')},r.pass?'Pass':'Miss'),r.why?h('div',{class:'sm mute'},r.why):null))))))):h('p',{class:'mute'},'50 scripted calls are written. Results will show here after the first full run.'))}
+
+/* go live */
+const saveBtn=(t,fn,cls='p')=>{const m=h('p',{class:'msg'});return[h('p',{style:'margin:10px 0 0'},h('button',{class:cls,on:{click:async(e)=>{e.target.disabled=true;m.className='msg';m.textContent='Working…';try{m.textContent=await fn()||'Saved.';m.className='msg good';await refresh()}catch(x){m.textContent=x.message;m.className='msg err'}e.target.disabled=false}}},t)),m]};
+const f=(label,p={})=>{const i=h('input',p);const l=h('label',{},label,i);i.style.fontWeight='400';l.input=i;return l};
+const copy=(t,label='Copy')=>h('button',{on:{click:async(e)=>{try{await navigator.clipboard.writeText(t);e.target.textContent='Copied'}catch{e.target.textContent='Select the text and copy it'}}}},label);
+const CONSENT='By calling or texting this number, you agree to receive texts about your appointment. Msg & data rates may apply. Reply STOP to opt out.';
+function needs(){const s=O.settings;return[
+ {t:'Your emergency phone number',ok:s.alert_shain,b:()=>{const a=f('Shain emergencies ring this phone',{type:'tel',value:s.alert_shain||'',placeholder:'10 digits'}),o=f('OC Renovationz emergencies ring this phone',{type:'tel',value:s.alert_oc||'',placeholder:'10 digits'});return[h('p',{},'Gas smells, CO alarms, no-heat emergencies and anyone asking for a person ring here. It must be a different number from the one you forward to the AI, or the call would loop back.'),a,o,...saveBtn('Save',()=>api('settings',{alert_shain:a.input.value,alert_oc:o.input.value}).then(()=>''))]}},
+ {t:'A phone line for the AI (Twilio)',ok:O.numbers.shain,b:()=>{const sid=f('Account SID',{autocomplete:'off',placeholder:'AC…'}),tok=f('Auth Token',{type:'password',autocomplete:'off'}),pick=h('div');return[h('ol',{},h('li',{},'Make an account at twilio.com and buy one local number with voice and text.'),h('li',{},'In Twilio, open Voice settings and accept the AI terms for ConversationRelay.'),h('li',{},'Register for business texting (A2P 10DLC). Texts can’t go out until that is approved. Calls work right away.'),h('li',{},'Copy the Account SID and Auth Token from the Twilio home page and paste them here.')),h('p',{class:'sm mute'},'Expect roughly $1.15 a month for the number and 8 cents a minute for calls, plus texting fees. Those are published third-party figures, so check Twilio’s price page before you pay.'),sid,tok,...saveBtn('Find my numbers',async()=>{const r=await api('line',{sid:sid.input.value,token:tok.input.value});const n=h('select',{'aria-label':'Number'},r.numbers.map((x)=>h('option',{value:x.number},x.number))),b=h('select',{'aria-label':'Company'},Object.entries(O.brands).map(([k,x])=>h('option',{value:k},x.short)));pick.replaceChildren(h('label',{},'Which number answers for which company?'),n,h('div',{style:'height:8px'}),b,...saveBtn('Connect this number',()=>api('line',{sid:sid.input.value,token:tok.input.value,number:n.value,brand:b.value}).then((x)=>`${x.connected} is live. Call it now to test.`),'g'));return r.numbers.length?'Pick a number below.':'That account has no numbers yet. Buy one in Twilio first.'}),pick,Object.entries(O.numbers).map(([k,n])=>h('p',{class:'good'},`${O.brands[k].short}: ${n} is connected.`))]}},
+ {t:'Your Google Calendar',ok:O.calendar,b:()=>{const u=f('Web app link',{placeholder:'https://script.google.com/macros/s/…/exec'}),code=GS.replace('PASTE-THE-KEY-FROM-THE-DISPATCHER-PAGE',O.calKey);return[h('p',{},O.calendar?'Connected. Busy times and prices refresh every 10 minutes.':'Right now it works from a copy of your busy times taken December 30, so new events won’t block visits. This connects it for good. It sees busy times only, never event names.'),h('ol',{},h('li',{},'Open script.google.com and start a new project.'),h('li',{},'Copy this code in, replacing what’s there.'),h('li',{},'Optional: put your Command Center sheet’s ID in SHEET_ID so price changes flow through.'),h('li',{},'Press Deploy, New deployment, Web app. Run as “Me”, access “Anyone”. Approve the permissions.'),h('li',{},'Paste the link it gives you below.')),h('pre',{},code),copy(code,'Copy the code'),u,...saveBtn('Connect calendar',()=>api('calendar',{url:u.input.value.trim()}).then((r)=>`Connected. ${r.busy} busy times found${r.prices?`, ${r.prices} prices loaded`:''}.`))]}},
+ {t:'Approve what customers are told',ok:O.settings.consent,b:()=>[h('p',{},'Every call opens with this. Texas lets one side record, but it says so anyway, and it says it’s an AI.'),h('pre',{},Object.values(O.brands).map((x)=>x.greeting).join('\n\n')),h('p',{},'Texting terms to put next to the phone number on both websites:'),h('pre',{},CONSENT),copy(CONSENT),...saveBtn('I approve this wording',()=>api('settings',{consent:true}).then(()=>'Approved.'))]},
+ {t:'Shain’s Google review link',ok:s.review_shain,b:()=>{const a=f('Review link',{type:'url',value:s.review_shain||'',placeholder:'https://g.page/r/…/review'});return[h('p',{},'In Google Maps or your Business Profile, choose “Ask for reviews” and copy the link. OC’s is already set.'),a,...saveBtn('Save',()=>api('settings',{review_shain:a.input.value.trim()}).then(()=>''))]}},
+ {t:'Send your calls to it',ok:false,last:'Do this last',b:()=>[h('p',{},'Once the line is connected and you’ve called it yourself, point your business number at it. Who carries 214-734-5272 decides how:'),h('ul',{},h('li',{},h('b',{},'Forward every call'),': the only setting that can hit the 10-second goal. On most carriers you dial *72 and then the new number. If 214-734-5272 is also your own cell, your personal calls go to the AI too.'),h('li',{},h('b',{},'Forward only when you miss it'),': it rings you first, so customers wait 15 to 20 seconds. You keep your calls, but it can’t meet the 10-second goal.'),h('li',{},h('b',{},'Move the number to Twilio'),': the cleanest setup, because texts to that number get answered too. Forwarding never forwards texts.')),h('p',{},'Also send me a month of call history from your carrier. That gives us today’s missed-call rate to compare with.')]},
+ ]}
+function setup(){const N=needs(),left=N.filter((n)=>!n.ok&&!n.last).length;$('#setup').replaceChildren(h('h2',{},left?`${left} thing${left>1?'s':''} left before it can answer your customers`:'Ready to take calls'),h('p',{class:'mute'},'Each one saves right here. Nothing reaches a customer until the phone line is connected.'),...N.map((n,i)=>h('details',{class:'card need',open:!n.ok&&N.findIndex((x)=>!x.ok)===i},h('summary',{},n.t,h('span',{class:'tag '+(n.ok?'ok':n.last?'':'warn')},n.ok?'Done':n.last||'Needed')),h('div',{class:'in'},...n.b()))))}
+
+async function refresh(){O=await api('overview');const left=needs().filter((n)=>!n.ok&&!n.last).length;$('#needn').hidden=!left;$('#needn').textContent=left;const n=Object.keys(O.numbers).length;$('#line').replaceChildren(n?h('span',{},'Answering ',h('b',{},Object.values(O.numbers).join(', '))):h('span',{},h('b',{},'Test mode.'),' Not answering customers yet'));$('#usage').textContent=`Today’s free AI allowance: ${Math.min(100,Math.round(O.usage/100))}% used. If it runs out, it switches to taking messages word for word.`;if(tab==='setup')setup();if(tab==='results')results()}
+function gate(m=''){$('#gate').hidden=false;$('#tabs').hidden=true;for(const s of['try','inbox','results','setup'])$('#'+s).hidden=true;$('#keymsg').textContent=m}
+$('#keygo').onclick=()=>{KEY=$('#key').value.trim();try{localStorage.setItem('k',KEY)}catch{}start('That key did not work.')};
+async function start(m){try{await refresh()}catch(e){if(e.code===401)gate(KEY?m:'');else{gate(e.message)}return}$('#gate').hidden=true;$('#tabs').hidden=false;show('try');reset()}
+const GS=/*GS*/'';
+start('That link has an old key.');setInterval(()=>{if(!O||document.hidden)return;if(tab==='inbox'){loadInbox()}},8000);
+</script></body></html>
