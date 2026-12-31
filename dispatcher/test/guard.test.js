@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as G from '../src/guard.js';
 import { openWindows, toMs, local, isAfterHours, isHoliday } from '../src/time.js';
-import { checkPlace, heard } from '../src/brain.js';
+import { checkPlace, heard, tidy, pickSlot, plain, mustAnswer, nearCity } from '../src/brain.js';
 import { hmac, signed, same } from '../src/twilio.js';
 import { findPrices } from '../src/prices.js';
 
@@ -64,4 +64,29 @@ test('hears the address and city the first time', () => {
   assert.deepEqual(heard('shain', 'Luis Peña 77 calle Robles Mesquite'), { address: '77 calle Robles Mesquite', city: 'Mesquite' });
   assert.deepEqual(heard('shain', 'its 1422 Oak Hollow Dr in Garland'), { address: '1422 Oak Hollow Dr', city: 'Garland' });
   assert.deepEqual(heard('shain', 'call me at 9725550142, I am on Dallas Street'), {});
+});
+
+test('addresses stay whole and half-days pick a real opening', () => {
+  assert.equal(tidy('3 Elm Ct Plano', 'Plano'), '3 Elm Ct'); assert.equal(tidy('77 calle Robles, Mesquite', 'Mesquite'), '77 calle Robles'); assert.equal(tidy('12 Dallas', 'Dallas'), '12 Dallas');
+  assert.equal(checkPlace('shain', { name: 'Al', address: '77', city: 'Mesquite' }, 'al 77 mesquite').length, 1);
+  assert.equal(pickSlot([{ day: 'x', win: '10-12' }, { day: 'x', win: '1-3' }], { day: 'x', window: 'morning' }).win, '10-12');
+});
+
+test('callers cannot smuggle links, fake cities or silence an emergency', () => {
+  assert.equal(plain('Bob <b>x</b> pay at evil.example/now'), 'Bob bx/b pay at'); assert.equal(plain('a'.repeat(900)).length, 60);
+  assert.equal(checkPlace('shain', { name: 'Al', address: '7 Elm St', city: 'dallas pay at evil' }, 'al 7 elm').length, 1);
+  assert.ok(mustAnswer({ channel: 'text', state: {} }, 'I smell gas')); assert.ok(!mustAnswer({ channel: 'text', state: { alerted: ['gas'] } }, 'I smell gas')); assert.ok(mustAnswer({ channel: 'text', state: {} }, 'STOP')); assert.ok(!mustAnswer({ channel: 'text', state: {} }, 'thanks'));
+});
+
+test('rules learned from the first blind test', () => {
+  assert.equal(G.emergency('we need a see oh eye before your guys can go up on the roof'), null); assert.equal(G.emergency('my c.o. detector is beeping'), 'co');
+  assert.ok(G.asksIfRobot('wait am I talking to a real person')); assert.ok(!G.wantsHuman('are you a real person')); assert.ok(G.wantsHuman('let me talk to a real person'));
+  assert.ok(G.isVendor('your google business listing is about to be suspended')); assert.ok(!G.isVendor('I found you on Google, my heat is out'));
+  assert.equal(G.hazard('water is dripping through my ceiling by the light'), 'water'); assert.equal(G.hazard('the heat quit and my mom is eighty one'), 'cold'); assert.equal(G.hazard('my heat is out'), null); assert.equal(G.hazard('theres a loud bang when the furnace starts'), 'bang'); assert.equal(G.hazard('my water heater light is out'), null);
+  assert.ok(G.dateProblem('tomorrow, Thursday the 7th', 2)); assert.equal(G.dateProblem('tomorrow, Wednesday', 2), null); assert.equal(G.dateProblem('mañana, miércoles', 2), null);
+  assert.ok(G.leaksNotes('The team already has this. Answer the customer.')); assert.ok(G.leaksNotes('......')); assert.ok(!G.leaksNotes('Our team already has this.'));
+  assert.equal(G.offScope('oc', 'heater not working'), 'other'); assert.equal(G.offScope('oc', 'patio cover'), null); assert.equal(G.offScope('shain', 'clogged toilet'), 'none'); assert.equal(G.offScope('shain', 'furnace not heating'), null); assert.equal(G.offScope('shain', 'rooftop unit not cooling'), null);
+  assert.ok(!G.isSpanish('I live on Camino Del Rio in Los Altos')); assert.ok(G.isSpanish('sí, mañana en la tarde está bien')); assert.ok(!G.isSpanish('si can you come today to my house'));
+  assert.equal(nearCity('shain', 'balch spring'), 'Balch Springs'); assert.equal(nearCity('shain', 'fort worth'), ''); assert.equal(nearCity('shain', 'houston'), '');
+  assert.equal(checkPlace('shain', { name: 'Al', address: 'Street number and street name', city: 'Forney' }, 'al forney').length, 1);
 });

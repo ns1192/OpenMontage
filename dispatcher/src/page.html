@@ -79,7 +79,7 @@ let KEY='';try{const m=location.hash.match(/k=([\w-]+)/);if(m){localStorage.setI
 async function api(p,body){let r;try{r=await fetch('/api/'+p,{method:body?'POST':'GET',headers:{'x-key':KEY,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})}catch{throw new Error('No connection. Check your internet and try again.')}
  if(r.headers.get('content-type')?.includes('audio'))return r.blob();const j=await r.json().catch(()=>({error:'No answer from the server. Try again.'}));if(!r.ok){const e=new Error(j.error);e.code=r.status;throw e}return j}
 let O=null,tab='try',brand='shain',mode='text',conv=null,busy=false,src='test',openId=null;
-const OUT={booked:['Booked','ok'],dispatched:['Sent to team now','warn'],message:['Message taken',''],handoff:['Passed to a person','warn'],canceled:['Canceled',''],opted_out:['Opted out',''],missed:['Missed','badt'],answered:['Answered','']};
+const OUT={booked:['Booked','ok'],dispatched:['Sent to team now','warn'],message:['Message taken',''],handoff:['Passed to a person','warn'],canceled:['Canceled',''],opted_out:['Opted out',''],missed:['Missed','badt'],answered:['Answered',''],declined:['Not a customer','']};
 const tag=(o)=>{const[t,c]=OUT[o]||['Open',''];return h('span',{class:'tag '+c},t)};
 const when=(t)=>{const d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):d.toLocaleDateString([],{month:'short',day:'numeric'})};
 const ph=(p)=>p&&p.length===10?`(${p.slice(0,3)}) ${p.slice(3,6)}-${p.slice(6)}`:p||'No caller ID';

@@ -36,12 +36,18 @@ async function ringTeam(env, conv, body) {
 export const xml = (t) => String(t).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);
 export async function alertTeam(env, conv, kind, body, now) {
   const live = conv.source === 'live';
-  let delivery = 'test';
+  let delivery = 'test', ring = live;
   if (live) {
     const s = await kvGet(env.DB, 'settings', {}), to = s[`alert_${conv.brand}`] || (conv.brand === 'shain' ? s.alert_shain : '');
-    delivery = to ? await sendText(env, { conv: conv.id, brand: conv.brand, phone: to, kind: 'alert', body: `[${BRANDS[conv.brand].short}] ${body}`, live, now }) : 'not sent: no alert number saved';
+    // Limits: a caller can ring the team once per 15 minutes, and 12 alerts an hour go out in total. Every alert is still saved.
+    const q = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
+    const all = await q("SELECT COUNT(*) n FROM alert WHERE at>? AND delivery LIKE '%sent%' AND delivery NOT LIKE 'not sent%'", now - 3600000);
+    const same = await q("SELECT COUNT(*) n FROM alert a JOIN conv c ON c.id=a.conv WHERE c.phone=? AND a.kind=? AND a.at>? AND a.delivery!='test'", conv.phone || '', kind, now - 900000);
+    const capped = all.n >= 12 || same.n >= 2;
+    if (capped) ring = false;
+    delivery = capped ? 'saved here only: too many alerts in a short time' : to ? await sendText(env, { conv: conv.id, brand: conv.brand, phone: to, kind: 'alert', body: `[${BRANDS[conv.brand].short}] ${body}`, live, now }) : 'not sent: no alert number saved';
   }
-  if (live && (kind === 'emergency' || kind === 'urgent')) delivery = `text ${delivery}; call ${await ringTeam(env, conv, body)}`;
+  if (ring && (kind === 'emergency' || kind === 'urgent')) delivery = `text ${delivery}; call ${await ringTeam(env, conv, body)}`;
   await env.DB.prepare('INSERT INTO alert(conv,brand,kind,body,at,delivery) VALUES(?,?,?,?,?,?)').bind(conv.id, conv.brand, kind, body, now, delivery).run();
   await addMsg(env.DB, conv.id, 'system', `${kind === 'emergency' ? 'Emergency alert' : kind === 'urgent' ? 'Urgent alert' : kind === 'handoff' ? 'Handoff' : 'Message'} to the team: ${body}`, now);
 }

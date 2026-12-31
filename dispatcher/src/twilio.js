@@ -30,6 +30,10 @@ export async function voiceTwiml(env, req, form, cfg) {
   const B = BRANDS[brand], s = await S.kvGet(env.DB, 'settings', {});
   const from = digits10(form.From), ours = Object.values(cfg.numbers).map(digits10);
   if (from && ours.includes(from)) return twiml('<Reject/>'); // our own number calling in would loop forever
+  if (from) { // a robocaller cannot run up the bill
+    const n = await env.DB.prepare("SELECT COUNT(*) n FROM conv WHERE phone=? AND channel='call' AND source='live' AND started>?").bind(from, Date.now() - 3600000).first();
+    if (n.n >= 8) return twiml('<Say>We have your earlier calls and our team will follow up. If this is an emergency, hang up and dial 911.</Say><Hangup/>');
+  }
   const conv = await S.newConv(env.DB, { brand, channel: 'call', source: 'live', phone: from, callSid: form.CallSid });
   const hints = `${B.short}, Allstar Club, tune-up, capacitor, condenser, furnace, thermostat, freon, Mesquite, Rockwall, Forney, Rowlett, Sunnyvale, Garland, Royse City, Heath, Fate, pergola, shingles`;
   const voice = s.voice ? ` voice="${xml(s.voice)}"` : '';

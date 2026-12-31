@@ -50,10 +50,11 @@ function book_(q) {
     // Back-to-back visits booked by the dispatcher are expected, so only a true overlap or a personal event nearby is a clash.
     if (near.some(function (b) { return b[0] < q.end && b[1] > q.start; })) return { ok: true, clash: true };
     let ev = q.id ? cal.getEventById(q.id) : null;
-    if (ev) { ev.setTime(s, e); ev.setTitle(q.title); ev.setLocation(q.where); ev.setDescription(q.notes); }
-    else ev = cal.createEvent(q.title, s, e, { location: q.where, description: q.notes });
+    if (ev) { ev.setTime(s, e); ev.setTitle(q.title); ev.setLocation(q.where); ev.setDescription(clean_(q.notes)); }
+    else ev = cal.createEvent(q.title, s, e, { location: q.where, description: clean_(q.notes) });
     ev.removeAllReminders(); ev.addPopupReminder(60);
     return { ok: true, id: ev.getId() };
   } finally { lock.releaseLock(); }
 }
 function cancel_(q) { const ev = CalendarApp.getDefaultCalendar().getEventById(q.id); if (ev) ev.deleteEvent(); return { ok: true }; }
+function clean_(t) { return String(t || '').replace(/[<>]/g, '').slice(0, 1000); }

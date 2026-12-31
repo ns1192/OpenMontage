@@ -1,7 +1,7 @@
 import PAGE from './page.html';
 import { BRANDS, WINDOWS } from './brands.js';
 import * as S from './store.js';
-import { handleTurn, digits10, showPhone, custKey } from './brain.js';
+import { handleTurn, mustAnswer, digits10, showPhone, custKey } from './brain.js';
 import { readPhoto, validPhoto } from './photo.js';
 import * as T from './twilio.js';
 import { sendText, twilio } from './notify.js';
@@ -10,15 +10,18 @@ import { dayLabel, local, openWindows } from './time.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const bad = (error, status = 400) => json({ error }, status);
-let ready;
-const init = (env) => (ready ||= env.DB.batch(S.SCHEMA.map((q) => env.DB.prepare(q))).catch((e) => { ready = null; throw e; }));
+const ready = new WeakMap();
+const init = (env) => {
+  if (!ready.has(env.DB)) ready.set(env.DB, env.DB.batch(S.SCHEMA.map((q) => env.DB.prepare(q))).catch((e) => { ready.delete(env.DB); throw e; }));
+  return ready.get(env.DB);
+};
 
 // One customer message in, one reply out, everything saved.
 export async function turn(env, conv, text, { photo, now, atNow } = {}) {
   const t0 = Date.now(), at = now || t0, live = conv.source === 'live';
   const prices = await S.kvGet(env.DB, 'prices:shain', []);
   const p = photo ? await readPhoto(env, photo, conv.brand, prices) : null;
-  if (conv.takeover) { // a person is handling this one
+  if (conv.takeover && !mustAnswer(conv, text || '')) { // a person is handling this one
     await S.addMsg(env.DB, conv.id, 'customer', text || '(photo)', at, { photo, note: p?.note });
     await S.saveConv(env.DB, conv, at); return { reply: '' };
   }
@@ -33,10 +36,11 @@ export async function turn(env, conv, text, { photo, now, atNow } = {}) {
       if (state === 'clash') await S.addMsg(env.DB, conv.id, 'system', 'This time now clashes with something on the calendar. Call the customer to move it.', at + 2);
     } catch (e) { await S.addMsg(env.DB, conv.id, 'system', `Calendar not updated: ${e.message}`, at + 2); }
   }
-  if (r.booked && conv.channel === 'call') {
+  if (r.booked && r.changed) { const k = await env.DB.prepare("SELECT COUNT(*) n FROM outbox WHERE conv=? AND kind='confirmation'").bind(conv.id).first(); if (k.n >= 4) return { ...r, ms: Date.now() - t0 }; }
+  if (r.booked && conv.channel === 'call' && (!live || digits10(conv.phone))) { // only ever to the number that called
     const v = await env.DB.prepare('SELECT * FROM visit WHERE id=?').bind(r.booked).first(), B = BRANDS[conv.brand], w = WINDOWS.find((x) => x.id === v.win);
     const body = conv.lang === 'es' ? `${B.short}: ${v.name}, su visita es el ${dayLabel(v.day, 'es')}, ${w.es}, en ${v.address}, ${v.city}. Responda aquí para cambiarla. STOP para no recibir mensajes. Pueden aplicar cargos.` : `${B.short}: ${v.name}, your visit is ${dayLabel(v.day)}, ${w.en}, at ${v.address}, ${v.city}. Reply here to change it. STOP to opt out. Msg & data rates may apply.`;
-    r.text = { status: await sendText(env, { conv: conv.id, brand: conv.brand, phone: v.phone, kind: 'confirmation', body, live, now: at }), body };
+    r.text = { status: await sendText(env, { conv: conv.id, brand: conv.brand, phone: conv.phone || v.phone, kind: 'confirmation', body, live, now: at }), body };
   }
   return { ...r, ms: Date.now() - t0, note: p?.note };
 }
@@ -62,6 +66,7 @@ async function api(env, req, path) {
       conv = await S.newConv(db, { brand: b.brand, channel: b.channel === 'call' ? 'call' : 'text', source: b.source === 'blind' ? 'blind' : 'test', phone: digits10(b.phone) || null, now, answerMs: 0 });
       if (b.channel === 'call') await S.addMsg(db, conv.id, 'agent', BRANDS[b.brand].greeting.en, now || Date.now());
     }
+    if (/^@cf\/[\w./-]+$/.test(b.model || '')) conv.model = b.model; // compare models in tests only
     const r = await turn(env, conv, String(b.text || ''), { photo: b.photo, now });
     return json({ conv: conv.id, lang: conv.lang, outcome: conv.outcome, ...r });
   }
@@ -165,7 +170,7 @@ async function twilioRoute(env, req, path) {
   if (path === 'ws') {
     if (req.headers.get('upgrade') !== 'websocket' || !(await T.signed(req, cfg.token))) return new Response('No', { status: 403 });
     const conv = await S.getConv(env.DB, new URL(req.url).searchParams.get('conv') || '');
-    if (!conv || conv.source !== 'live' || conv.channel !== 'call') return new Response('No', { status: 404 });
+    if (!conv || conv.source !== 'live' || conv.channel !== 'call' || conv.status === 'closed' || conv.answer_ms !== null || Date.now() - conv.started > 300000) return new Response('No', { status: 404 });
     return T.voiceSocket(env, conv, (c, text) => turn(env, c, text));
   }
   const form = Object.fromEntries(new URLSearchParams(await req.text()));
@@ -189,7 +194,7 @@ async function twilioRoute(env, req, path) {
       if (v) { await env.DB.prepare('UPDATE visit SET conv=? WHERE id=?').bind(conv.id, v.id).run(); conv.lang = prev.lang; }
     }
     const n = await env.DB.prepare("SELECT COUNT(*) n FROM msg WHERE conv=? AND role='customer' AND at>?").bind(conv.id, day).first();
-    if (n.n > 60) return T.twiml('');
+    if (n.n > 60 && !mustAnswer(conv, String(form.Body || ''))) return T.twiml('');
     const photo = +form.NumMedia ? await T.mmsPhoto(cfg, form.MediaUrl0).catch(() => null) : null;
     const opted = await env.DB.prepare('SELECT opted_out FROM customer WHERE phone=?').bind(from).first();
     const r = await turn(env, conv, String(form.Body || '').slice(0, 1600), { photo });
