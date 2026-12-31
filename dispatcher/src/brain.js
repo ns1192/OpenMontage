@@ -111,6 +111,7 @@ RULES:
 const T = {
   club: { en: 'The Allstar Club has three plans. Allstar is $15 a month per system, with 10% off repairs. All-Pro is $34 a month with 15% off, plus filters, a water heater flush and dryer vent. MVP is $49 a month and adds a home walk-through and 10% off remodels. All three get two tune-ups a year and no after-hours fee, with a one-year minimum. Which one sounds closest?', es: 'El Allstar Club tiene tres planes. Allstar cuesta $15 al mes por sistema, con 10% de descuento en reparaciones. All-Pro cuesta $34 al mes con 15% de descuento, más filtros, limpieza del calentador de agua y ducto de secadora. MVP cuesta $49 al mes y agrega una revisión de la casa y 10% en remodelaciones. Todos incluyen dos mantenimientos al año, sin cargo fuera de horario, con un mínimo de un año. ¿Cuál le interesa?' },
   human: { en: 'Of course. Let me get you to a person on our team right now.', es: 'Claro que sí. Le comunico ahora mismo con una persona de nuestro equipo.' },
+  humanLater: { en: 'Of course. I\'ve saved this for a person on our team, and they\'ll call you back at this number. Thanks for calling.', es: 'Claro que sí. Ya guardé su mensaje para una persona de nuestro equipo, y le van a llamar a este número. Gracias por llamar.' },
   humanText: { en: 'Of course. I\'ve passed this to a person on our team, and they\'ll take it from here. Anything you want me to add?', es: 'Claro. Ya le pasé esto a una persona de nuestro equipo. ¿Quiere que agregue algo?' },
   stop: { en: (B) => `${B.short}: You're unsubscribed and won't get more texts from us. Reply START to turn texts back on.`, es: (B) => `${B.short}: Ya no recibirá mensajes de nosotros. Responda START para volver a recibirlos.` },
   start: { en: (B) => `${B.short}: You're back on. How can we help?`, es: (B) => `${B.short}: Listo, volverá a recibir mensajes. ¿En qué le ayudamos?` },
@@ -239,7 +240,7 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
 
   if (st.emergency && /\b(no|not|isn'?t|there'?s no|wrong|misunderst|never said)\b[^.?!]{0,40}\b(alarm|gas|emergency|smell|fire|smoke|detector|leak)\b|\bcertificate\b|no (hay|es) (una )?(alarma|emergencia|gas)/i.test(text) && !st.cleared) {
     st.cleared = true; st.emergency = null; st.paged = null; conv.outcome = null; // the caller corrected us: stand down, and tell the team
-    await alertTeam(env, conv, 'message', `Caller says it is not an emergency: "${plain(text, 200)}"`, now); st.paged = null;
+    await alertTeam(env, conv, 'cleared', `Caller says it is not an emergency: "${plain(text, 200)}"`, now); st.paged = null;
   }
   if (G.isVendor(text)) { conv.outcome = 'declined'; conv.status = 'closed'; return done(lang === 'es' ? 'Gracias, pero no nos interesa. Por favor quítenos de su lista. Hasta luego.' : 'Thanks, but we\'re not interested. Please take this number off your list. Goodbye.', { vendor: true }); }
   if (G.asksIfRobot(text) && !st.told) { st.told = true; if (text.split(/\s+/).length < 16) return done(lang === 'es' ? `Soy un asistente de inteligencia artificial de ${B.short}. Puedo contestar preguntas, agendar una visita o pasarle con una persona. ¿En qué le ayudo?` : `I'm an AI assistant for ${B.short}. I can answer questions, book your visit, or get you to a person. What's going on?`); }
@@ -376,7 +377,7 @@ async function handoff(env, conv, reason, now) {
   const st = conv.state, again = !!st.handoff; st.handoff = reason; st.paged ||= 'handoff to a person';
   conv.outcome ||= 'handoff';
   if (!again) await alertTeam(env, conv, 'handoff', `Wants a person (${reason})`, now);
-  return { reply: L(conv.channel === 'call' ? T.human : T.humanText, conv.lang), handoff: true };
+  return { reply: L(conv.channel !== 'call' ? T.humanText : st.emergency || st.dispatchKey ? T.human : T.humanLater, conv.lang), handoff: true, rings: !!(st.emergency || st.dispatchKey) };
 }
 
 async function runTool(env, conv, c, x) {

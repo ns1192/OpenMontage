@@ -28,7 +28,7 @@ export async function sendText(env, { conv, brand, phone, kind, body, live, now 
 // Emergencies ring the phone as well as texting it, so a missed text is not a missed emergency.
 async function ringTeam(env, conv, body) {
   const cfg = await kvGet(env.DB, 'twilio'), s = await kvGet(env.DB, 'settings', {});
-  const to = e164(s[`alert_${conv.brand}`] || s.alert_shain), from = cfg?.numbers?.[conv.brand];
+  const to = e164(s[`alert_${conv.brand}`]), from = cfg?.numbers?.[conv.brand];
   if (!to || !from || to === from) return 'not placed';
   const say = xml(`${body} . Repeating. ${body}`);
   try { await twilio(cfg, '/Calls.json', { From: from, To: to, Twiml: `<Response><Say>${say}</Say></Response>` }); return 'placed'; } catch (e) { return 'failed: ' + e.message.slice(0, 100); }
@@ -38,14 +38,16 @@ export async function alertTeam(env, conv, kind, body, now) {
   const live = conv.source === 'live';
   let delivery = 'test', ring = live;
   if (live) {
-    const s = await kvGet(env.DB, 'settings', {}), to = s[`alert_${conv.brand}`] || (conv.brand === 'shain' ? s.alert_shain : '');
+    const s = await kvGet(env.DB, 'settings', {}), to = s[`alert_${conv.brand}`];
     // Limits: a caller can ring the team once per 15 minutes, and 12 alerts an hour go out in total. Every alert is still saved.
     const q = (sql, ...b) => env.DB.prepare(sql).bind(...b).first();
     const all = await q("SELECT COUNT(*) n FROM alert WHERE at>? AND delivery LIKE '%sent%' AND delivery NOT LIKE 'not sent%'", now - 3600000);
     const same = await q("SELECT COUNT(*) n FROM alert a JOIN conv c ON c.id=a.conv WHERE c.phone=? AND a.kind=? AND a.at>? AND a.delivery!='test'", conv.phone || '', kind, now - 900000);
     const capped = all.n >= 12 || same.n >= 2;
     if (capped) ring = false;
-    delivery = capped ? 'saved here only: too many alerts in a short time' : to ? await sendText(env, { conv: conv.id, brand: conv.brand, phone: to, kind: 'alert', body: `[${BRANDS[conv.brand].short}] ${body}`, live, now }) : 'not sent: no alert number saved';
+    // The owner's phone is for emergencies only. Everything else waits in the Inbox.
+    const page = ['emergency', 'urgent', 'cleared'].includes(kind);
+    delivery = !page ? 'saved in the Inbox' : capped ? 'saved here only: too many alerts in a short time' : to ? await sendText(env, { conv: conv.id, brand: conv.brand, phone: to, kind: 'alert', body: `[${BRANDS[conv.brand].short}] ${body}`, live, now }) : 'not sent: no alert number saved';
   }
   if (ring && (kind === 'emergency' || kind === 'urgent')) delivery = `text ${delivery}; call ${await ringTeam(env, conv, body)}`;
   await env.DB.prepare('INSERT INTO alert(conv,brand,kind,body,at,delivery) VALUES(?,?,?,?,?,?)').bind(conv.id, conv.brand, kind, body, now, delivery).run();

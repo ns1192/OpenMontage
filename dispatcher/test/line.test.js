@@ -57,7 +57,7 @@ test('gas smell: safety words, a text and a ring to the owner, even with the AI 
 test('AI outage still takes the details and tells the team', async () => {
   const { env, sent } = setup(async () => { throw new Error('daily limit'); }); await own(env, 'overview'); live(env);
   for (const t of ['my ac is making a noise', 'Bo Reed', '12 Elm St Garland', 'the second one']) assert.match((await sms(env, t)).body, /<Message>/);
-  assert.ok(sent.some((x) => /12 Elm St Garland/.test(x.form.Body || '')));
+  assert.match(env.DB.raw.prepare('SELECT body FROM alert').all().map((r) => r.body).join(), /12 Elm St Garland/); assert.equal(sent.filter((x) => x.form.To === '+1' + OWNER).length, 0);
 });
 test('a bad price, a false booking and a leaked note never reach the customer', async () => {
   for (const bad of ['It will be $333 flat.', "You're all set for Friday!", 'NOTES SO FAR: nothing', 'Our tech is on the way.']) {
@@ -75,7 +75,7 @@ test('calls: greeting markup, loop guard, transfer and repeat-caller limit', asy
   const { env } = setup(async () => say('ok')); await own(env, 'overview'); live(env);
   const c = await twilio(env, '/twilio/voice', { From: '+19725550111', To: LINE, CallSid: 'CA1' }); assert.match(c.body, /<Connect action=.*<ConversationRelay url="wss:\/\/d\.test\/twilio\/ws\?conv=\w+" welcomeGreeting="Thanks for calling Shain/);
   assert.match((await twilio(env, '/twilio/voice', { From: LINE, To: LINE, CallSid: 'CA2' })).body, /Reject/);
-  const id = env.DB.raw.prepare("SELECT id FROM conv WHERE call_sid='CA1'").get().id; env.DB.raw.prepare("UPDATE conv SET state='{\"handoff\":\"asked\"}' WHERE id=?").run(id);
+  const id = env.DB.raw.prepare("SELECT id FROM conv WHERE call_sid='CA1'").get().id; env.DB.raw.prepare("UPDATE conv SET state='{\"handoff\":\"asked\",\"emergency\":\"gas\"}' WHERE id=?").run(id);
   assert.match((await twilio(env, `/twilio/after?conv=${id}`, { CallSid: 'CA1' })).body, /<Dial .*<Number>\+19725550199/);
   assert.match((await twilio(env, `/twilio/after?conv=${id}`, { CallSid: 'CA1', DialCallStatus: 'no-answer' })).body, /No one could pick up/);
   await twilio(env, '/twilio/status', { CallSid: 'CA1' }); assert.equal(env.DB.raw.prepare('SELECT outcome FROM conv WHERE id=?').get(id).outcome, 'missed');
@@ -88,4 +88,15 @@ test('review text goes out once after the job', async () => {
   await sms(env, 'furnace is out, Dana Cruz 1422 Oak Hollow Dr Mesquite, one oclock'); const v = env.DB.raw.prepare('SELECT id FROM visit').get().id;
   assert.equal((await own(env, 'visit', { id: v, do: 'done', revenue: 420 })).review, 'Review text sent.'); await own(env, 'visit', { id: v, do: 'done', revenue: 420 });
   assert.equal(sent.filter((x) => /g\.page/.test(x.form.Body || '')).length, 1); assert.equal((await own(env, 'overview')).live.revenue, 420);
+});
+
+test('the owner phone is for Shain emergencies only', async () => {
+  const { env, sent } = setup(async (m, b) => (isNote(b) ? note({}) : say('ok'))); await own(env, 'overview'); live(env);
+  env.DB.raw.prepare("UPDATE kv SET v=? WHERE k='twilio'").run(JSON.stringify({ sid: SID, token: TOKEN, numbers: { shain: LINE, oc: '+12145550101' } }));
+  const mine = () => sent.filter((x) => x.form.To === '+1' + OWNER).length;
+  await sms(env, 'let me talk to a real person please'); assert.equal(mine(), 0, 'a request for a person waits in the Inbox');
+  await twilio(env, '/twilio/sms', { From: '+19725550113', To: '+12145550101', Body: 'I smell gas in my house', NumMedia: '0' }); assert.equal(mine(), 0, 'OC never uses the Shain number');
+  await twilio(env, '/twilio/voice', { From: '+19725550114', To: LINE, CallSid: 'CB1' }); env.DB.raw.prepare("UPDATE conv SET state='{\"handoff\":\"asked\"}' WHERE call_sid='CB1'").run();
+  const id = env.DB.raw.prepare("SELECT id FROM conv WHERE call_sid='CB1'").get().id; assert.ok(!/<Dial/.test((await twilio(env, `/twilio/after?conv=${id}`, { CallSid: 'CB1' })).body));
+  await sms(env, 'I smell gas', '+19725550115'); assert.equal(mine(), 2, 'one text and one call');
 });

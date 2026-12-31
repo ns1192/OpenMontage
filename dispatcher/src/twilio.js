@@ -39,14 +39,15 @@ export async function voiceTwiml(env, req, form, cfg) {
   const voice = s.voice ? ` voice="${xml(s.voice)}"` : '';
   return twiml(`<Connect action="https://${host}/twilio/after?conv=${conv.id}"><ConversationRelay url="wss://${host}/twilio/ws?conv=${conv.id}" welcomeGreeting="${xml(B.greeting.en)}" welcomeGreetingInterruptible="any" interruptible="any" language="en-US" dtmfDetection="true" hints="${xml(hints)}"${voice}><Language code="en-US"/><Language code="es-US"/></ConversationRelay></Connect>`);
 }
-// After the AI hands off: ring the owner. If nobody picks up, the caller is told the message was passed on.
+// After the AI hands off: ring the owner, for emergencies only. If nobody picks up, the caller is told the message was passed on.
 export async function afterTwiml(env, req, form, cfg) {
   const id = new URL(req.url).searchParams.get('conv'), conv = await S.getConv(env.DB, id || '');
   if (!conv) return twiml('<Hangup/>');
   const es = conv.lang === 'es', say = (t) => `<Say language="${es ? 'es-US' : 'en-US'}">${xml(t)}</Say>`;
   if (form.DialCallStatus) return form.DialCallStatus === 'completed' ? twiml('<Hangup/>') : twiml(say(es ? 'Nadie pudo contestar en este momento. Nuestro equipo ya tiene su número y su mensaje. Gracias por llamar.' : 'No one could pick up just now. Our team already has your number and your message. Thanks for calling.') + '<Hangup/>');
   if (!conv.state.handoff) return twiml('<Hangup/>');
-  const s = await S.kvGet(env.DB, 'settings', {}), to = digits10(s[`alert_${conv.brand}`] || s.alert_shain), ours = Object.values(cfg.numbers || {}).map(digits10);
+  if (!conv.state.emergency && !conv.state.dispatchKey) return twiml('<Hangup/>'); // already told: we will call back
+  const s = await S.kvGet(env.DB, 'settings', {}), to = digits10(s[`alert_${conv.brand}`]), ours = Object.values(cfg.numbers || {}).map(digits10);
   if (!to || ours.includes(to)) return twiml(say(es ? 'Nuestro equipo ya tiene su mensaje. Gracias por llamar.' : 'Our team has your message. Thanks for calling.') + '<Hangup/>');
   return twiml(`<Dial timeout="20" answerOnBridge="true" action="${xml(new URL(req.url).href)}"><Number>+1${to}</Number></Dial>`);
 }
