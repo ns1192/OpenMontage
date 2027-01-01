@@ -17,6 +17,15 @@ const init = (env) => {
 };
 
 // One customer message in, one reply out, everything saved.
+async function sendConfirm(env, conv, at) {
+  const live = conv.source === 'live';
+  if (live && !digits10(conv.phone)) return null; // only ever to the number that called
+    const v = await env.DB.prepare("SELECT * FROM visit WHERE conv=? AND status!='canceled' ORDER BY created DESC LIMIT 1").bind(conv.id)
+      .first(); if (!v) return null;
+    const B = BRANDS[conv.brand], w = WINDOWS.find((x) => x.id === v.win);
+    const body = conv.lang === 'es' ? `${B.short}: ${v.name}, su visita es el ${dayLabel(v.day, 'es')}, ${w.es}, en ${v.address}, ${v.city}. Responda aquí para cambiarla. STOP para no recibir mensajes. Pueden aplicar cargos.` : `${B.short}: ${v.name}, your visit is ${dayLabel(v.day)}, ${w.en}, at ${v.address}, ${v.city}. Reply here to change it. STOP to opt out. Msg & data rates may apply.`;
+  return { status: await sendText(env, { conv: conv.id, brand: conv.brand, phone: conv.phone, kind: 'confirmation', body, live, now: at }), body };
+}
 export async function turn(env, conv, text, { photo, now, atNow } = {}) {
   const t0 = Date.now(), at = now || t0, live = conv.source === 'live';
   const prices = await S.kvGet(env.DB, 'prices:shain', []);
@@ -28,6 +37,9 @@ export async function turn(env, conv, text, { photo, now, atNow } = {}) {
   await S.addMsg(env.DB, conv.id, 'customer', text || '(photo)', at, { photo, note: p?.note });
   const r = await handleTurn(env, conv, (text || 'I sent a photo.') + (p?.danger ? ' There are sparks or scorching.' : ''), { now: at, photoNote: p?.note, priceCodes: p?.codes, prices });
   await S.addMsg(env.DB, conv.id, 'agent', r.reply, at + 1, { ms: Date.now() - t0, note: r.guarded ? `check: ${r.guarded}` : r.fallback ? `backup: ${r.fallback}` : null });
+  // On a call, the confirmation text waits until the caller has heard the details and not corrected them, or hangs up.
+  const call = conv.channel === 'call', due = call && conv.state.textDue && !r.changed && !r.canceled && !r.booked;
+  if (call && r.booked) conv.state.textDue = r.booked; else if (due || r.canceled) conv.state.textDue = null;
   await S.saveConv(env.DB, conv, at);
   const vid = r.booked || r.canceled;
   if (vid && live) {
@@ -36,12 +48,7 @@ export async function turn(env, conv, text, { photo, now, atNow } = {}) {
       if (state === 'clash') await S.addMsg(env.DB, conv.id, 'system', 'This time now clashes with something on the calendar. Call the customer to move it.', at + 2);
     } catch (e) { await S.addMsg(env.DB, conv.id, 'system', `Calendar not updated: ${e.message}`, at + 2); }
   }
-  if (r.booked && r.changed) { const k = await env.DB.prepare("SELECT COUNT(*) n FROM outbox WHERE conv=? AND kind='confirmation'").bind(conv.id).first(); if (k.n >= 4) return { ...r, ms: Date.now() - t0 }; }
-  if (r.booked && conv.channel === 'call' && (!live || digits10(conv.phone))) { // only ever to the number that called
-    const v = await env.DB.prepare('SELECT * FROM visit WHERE id=?').bind(r.booked).first(), B = BRANDS[conv.brand], w = WINDOWS.find((x) => x.id === v.win);
-    const body = conv.lang === 'es' ? `${B.short}: ${v.name}, su visita es el ${dayLabel(v.day, 'es')}, ${w.es}, en ${v.address}, ${v.city}. Responda aquí para cambiarla. STOP para no recibir mensajes. Pueden aplicar cargos.` : `${B.short}: ${v.name}, your visit is ${dayLabel(v.day)}, ${w.en}, at ${v.address}, ${v.city}. Reply here to change it. STOP to opt out. Msg & data rates may apply.`;
-    r.text = { status: await sendText(env, { conv: conv.id, brand: conv.brand, phone: conv.phone || v.phone, kind: 'confirmation', body, live, now: at }), body };
-  }
+  if (due) r.text = await sendConfirm(env, conv, at);
   return { ...r, ms: Date.now() - t0, note: p?.note };
 }
 
@@ -180,6 +187,8 @@ async function twilioRoute(env, req, path) {
   if (path === 'status') {
     // A finished call that never reached the greeting counts as missed.
     await env.DB.prepare("UPDATE conv SET status='closed', outcome=COALESCE(outcome, CASE WHEN answer_ms IS NULL THEN 'missed' ELSE 'answered' END) WHERE call_sid=?").bind(form.CallSid || '').run();
+    const c = await env.DB.prepare('SELECT id FROM conv WHERE call_sid=?').bind(form.CallSid || '').first(), conv = c && await S.getConv(env.DB, c.id);
+    if (conv?.state?.textDue) { conv.state.textDue = null; await S.saveConv(env.DB, conv, Date.now()); await sendConfirm(env, conv, Date.now()); } // they hung up right after booking
     return new Response('');
   }
   if (path === 'sms') {

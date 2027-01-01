@@ -3,6 +3,7 @@ import { local, openWindows, windowsText, dayLabel, isAfterHours, dow, addDays }
 import * as G from './guard.js';
 import * as S from './store.js';
 import { findPrices, priceLine } from './prices.js';
+import { settleDay } from './days.js';
 import { alertTeam, sendText } from './notify.js';
 
 // The talker, then the backup. The note taker is the fast one.
@@ -32,6 +33,12 @@ export function nearCity(brand, city) {
   if (city.length < 5) return '';
   const off = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || y.slice(1) === x || x.slice(1) === y.slice(1); };
   const hit = list.filter((c) => c.length >= 6 && off(c, city)); return hit.length === 1 ? cap(hit[0]) : '';
+}
+// The city in a correction such as "no, it's Rowlett, not Wylie". A city that is part of a street name does not count.
+export function cityFix(brand, text) {
+  const t = norm(text), hits = new Set();
+  for (const c of BRANDS[brand].cities) for (const m of t.matchAll(new RegExp(`\\b${c}\\b(?! (st|street|dr|drive|ln|lane|rd|road|ave|avenue|blvd|ct|way|trl|trail|circle|pkwy|parkway)\\b)`, 'g'))) if (!/\b(not|no es|isn'?t|you (still )?said|you put|dijo)\s+(in |en )?$/.test(t.slice(0, m.index))) hits.add(c);
+  return hits.size === 1 ? [...hits][0].replace(/\b\w/g, (x) => x.toUpperCase()) : '';
 }
 export function checkPlace(brand, a, said) {
   const errs = [], city = norm(a.city).replace(/[.,]?\s*(tx|texas)\b\.?(\s*\d{5})?$/, '').replace(/^city of /, '').trim(), t = norm(said);
@@ -93,6 +100,9 @@ RULES:
 - ALWAYS answer the customer's latest question in your first sentence, plainly. If you do not know, say so and that our team will tell them. Only then ask for the next thing.
 - If they already answered, never ask again. If they say no to a visit, respect it and just help.
 - If they worry about safety (is my baby or parent ok, is this dangerous, should we stay), answer that first: keep people warm and away from the danger, leave unsafe equipment off, call 911 if anyone feels sick. Never say something is safe.
+- If their first message already says what is wrong or what they want built, that IS the problem. Never ask what the problem or project is after that.
+- If they ask for something you are not sure we provide (drawings, documents for an HOA, a brand, a warranty term), say plainly "I'm not sure, so I'll note it and our team will tell you". Never dodge it.
+- When you give a range, also say the exact price comes in writing before any work.
 - If someone else will be home (tenant, parent, manager), say you noted it. If they say they sent a photo and none is shown, say it did not come through and ask them to describe it or send it again.
 - If they ask why you need the address or number: so the technician can find them and call before arriving.
 - Ask for ONE thing at a time, in this order: the problem, then offer TWO specific open times, then name, then street address and city. Skip anything they already told you. The moment you have name, address, city, problem and a chosen time, call book_visit. Do not ask permission first.
@@ -179,7 +189,7 @@ async function takeNotes(env, conv, history, now, deadline) {
   const c = (r.choices?.[0]?.message?.tool_calls || r.tool_calls || [])[0], f = c?.function || c;
   let a = f?.arguments; if (typeof a === 'string') a = JSON.parse(a);
   const v = (x) => (/^(unknown|none|n\/?a|empty|null|not .*)$/i.test(String(x ?? '').trim()) ? '' : String(x ?? '').trim());
-  return a ? { name: v(a.name), address: v(a.address), city: v(a.city), issue: v(a.issue), day: v(a.day), window: v(a.window), need: a.need, risk: a.risk, declined: a.declined_visit === 'yes' } : null;
+  return a ? { name: v(a.name), address: v(a.address), city: v(a.city), issue: v(a.issue), day: settleDay(v(a.day), history, now), window: v(a.window), need: a.need, risk: a.risk, declined: a.declined_visit === 'yes' } : null;
 }
 // "3 Elm Ct Plano" + "Plano" becomes "3 Elm Ct".
 export const tidy = (addr, city) => { const a = String(addr || '').trim(), c = String(city || '').trim(); return c && norm(a).endsWith(norm(c)) && a.length > c.length + 4 ? a.slice(0, -c.length).replace(/[\s,]+(in|en)?[\s,]*$/i, '') : a; };
@@ -246,6 +256,12 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
   if (G.asksIfRobot(text) && !st.told) { st.told = true; if (text.split(/\s+/).length < 16) return done(lang === 'es' ? `Soy un asistente de inteligencia artificial de ${B.short}. Puedo contestar preguntas, agendar una visita o pasarle con una persona. ¿En qué le ayudo?` : `I'm an AI assistant for ${B.short}. I can answer questions, book your visit, or get you to a person. What's going on?`); }
   if (G.isFrustrated(text)) st.strikes = (st.strikes || 0) + 1;
   if (brand === 'shain' && !st.emergency && /\b(club|membership|member ?plans?|maintenance plans?|membres[ií]a|plan(es)? de mantenimiento)\b/i.test(text) && (G.asksPrice(text) || /\b(what|tell me|how does|include|get with|worth|qu[eé]|incluye|c[oó]mo)\b/i.test(text)) && !st.club && text.split(/\s+/).length < 25) { st.club = true; return done(L(T.club, lang)); }
+  if (G.noShow(text) && !st.noShow) {
+    st.noShow = true; st.strikes = 0; conv.service_call = 1;
+    await alertTeam(env, conv, 'message', `MISSED VISIT, please call back: "${plain(text, 300)}"`, now);
+    return done(lang === 'es' ? 'Lo siento mucho, eso no debió pasar. Ya le dejé una nota a nuestro equipo para que le llame sobre la visita perdida. Mientras tanto, yo le busco la próxima hora disponible. ¿Me da su nombre y la dirección?' : 'I\'m so sorry, that should not have happened. I\'ve left our team a note to call you about the missed visit. While I have you, let me get you the next open time. Can I get your name and the address?');
+  }
+  if (brand === 'shain' && !st.emergency && G.asksExtraFee(text)) return done(extraFee(text, st, conv, lang));
   if (!st.handoff && (G.wantsHuman(text) || st.strikes >= 2)) return handoff(env, conv, G.wantsHuman(text) ? 'asked for a person' : 'two strikes', now);
 
   const history = (await S.getMsgs(db, conv.id)).filter((m) => m.role !== 'system').slice(-24);
@@ -280,6 +296,8 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
       if (pick && !sameSlot) { args.day = pick.day; args.window = pick.win; }
       const addr = /\p{L}{2,}/u.test(n.address) && /\d/.test(n.address) ? tidy(plain(n.address), n.city || visit.city) : '';
       if (addr && norm(addr).replace(/\W/g, '') !== norm(visit.address).replace(/\W/g, '')) args.address = addr;
+      const city = cityFix(brand, text) || (addr && args.address ? nearCity(brand, norm(n.city)) : '');
+      if (city && norm(city) !== norm(visit.city)) args.city = city;
       if (n.name && norm(n.name) !== norm(visit.name) && !norm(visit.name).includes(norm(n.name))) args.name = n.name;
       if (Object.keys(args).length) {
         const r = await runTool(env, conv, { name: 'change_visit', args }, { now, open, visit, said, brand, lang });
@@ -310,10 +328,11 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
       }
       const missing = [!place.issue && 'what the problem is', !st.emergency && !risky && !slotPick && 'which open time they want (offer two)', !place.name && 'their name', ...errs.filter((e) => !/name/.test(e)).map((e) => (/address|street/.test(e) ? 'street number and street' : /city is/.test(e) ? 'city' : e)), !digits10(conv.phone) && !/\d{3}\D*\d{3}\D*\d{4}/.test(said) && 'callback number'].filter(Boolean);
       const got = Object.entries({ problem: place.issue, name: place.name, address: place.address, city: place.city, time: slotPick && `${slotPick.day} ${slotPick.win}` }).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('; ');
-      need = { got, missing, declined: n.declined };
+      need = { got, missing, declined: n.declined }; st.need = missing;
       // One thing left and no question to answer: just ask for it.
       if (missing.length === 1 && !n.declined && !prefix && n.need === 'visit' && !risky && !st.emergency && !G.asksPrice(text) && !/\?|^(what|how|who|why|when|where|is|are|do|does|can|could|will|would|should|qu[eé]|c[oó]mo|cu[aá]ndo|puede)\b/i.test(text.trim()) && st.askedOnly !== missing[0]) {
-        const k = { 'their name': 'name', 'street number and street': 'street', city: 'city', 'callback number': 'phone' }[missing[0]];
+        let k = { 'their name': 'name', 'street number and street': 'street', city: 'city', 'callback number': 'phone' }[missing[0]];
+        if (k === 'city' && !/\d/.test(place.address || '')) k = 'address';
         if (k) { st.askedOnly = missing[0]; return done(L(T.ask[k], lang)); }
       }
     }
@@ -325,7 +344,7 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
     for (let i = 0; i < 6; i++) {
       const tools = [st.emergency ? null : visit ? TOOLS.change : TOOLS.book, visit ? TOOLS.cancel : null, TOOLS.urgent, TOOLS.message, TOOLS.human].filter(Boolean);
       const { text: out, calls } = await runModel(env, messages, tools, deadline, conv.model).catch((e) => { if (i > 0) { late = true; return {}; } throw e; });
-      if (late) return done(prefix + safeReply(visit, conv, rows, open), { guarded: 'ran out of time' });
+      if (late) return done(prefix + safeReply(visit, conv, rows, open, text), { guarded: 'ran out of time' });
       if (calls.length) {
         const c = calls[0];
         const r = await runTool(env, conv, c, { now, open, visit, said, brand, lang, busy });
@@ -346,10 +365,10 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
         || (G.wrongReferral(brand, reply, said) ? 'That company does not do this job. Just say kindly that we do not do that kind of work.' : null)
         || (!st.paged && !visit && G.claimsPaged(reply) ? 'The team has not been told anything yet. Call dispatch_now, take_message or transfer_to_person, or ask for the one missing detail.' : null);
       if (!problem) return done(prefix + reply);
-      if (nudges++ >= 2) return done(prefix + safeReply(visit, conv, rows, open), { guarded: problem });
+      if (nudges++ >= 2) return done(prefix + safeReply(visit, conv, rows, open, text), { guarded: problem });
       messages.push({ role: 'assistant', content: reply }, { role: 'user', content: `[SYSTEM CHECK, not the customer] ${problem} Write a new reply to the customer's last message. Do not mention this check.` });
     }
-    return done(prefix + safeReply(visit, conv, rows, open), { guarded: 'too many steps' });
+    return done(prefix + safeReply(visit, conv, rows, open, text), { guarded: 'too many steps' });
   } catch (e) {
     st.aiError = String(e.message || e).slice(0, 400);
     return done(prefix + await scripted(env, conv, text, now, { open, said, known }), { fallback: st.aiError });
@@ -362,7 +381,22 @@ function clean(t, call) {
   if (call) t = t.replace(/^[-•]\s*/gm, '').replace(/\s*\n+\s*/g, ' ');
   return t;
 }
-function safeReply(visit, conv, rows, open) {
+// "Is Saturday extra?" always gets the same true answer.
+function extraFee(text, st, conv, lang) {
+  const es = lang === 'es', sat = /\b(saturday|weekend|s[aá]bado|fin de semana)/i.test(text);
+  const what = es ? (sat ? 'los sábados' : 'después de las 5 PM y los fines de semana') : sat ? 'Saturdays' : 'after 5 PM and on weekends';
+  const miss = !st.noShow ? '' : es ? ' Como no llegamos a su visita, dejé anotado que nuestro equipo revise ese cargo con usted.' : ' Since we missed your visit, please bring that up when our team calls you back. I can\'t waive it myself.';
+  return es ? `Sí, ${what} hay un cargo adicional de $139, sin costo para miembros del Allstar Club. De lunes a viernes, de 8 a 5, no hay cargo adicional.${miss}${conv.outcome === 'booked' ? '' : ' ¿Qué día prefiere?'}` : `Yes, ${what} there's an extra $139 fee, waived for Allstar Club members. Monday to Friday, 8 to 5, there's no extra fee.${miss}${conv.outcome === 'booked' ? '' : ' Which day would you like?'}`;
+}
+
+function safeReply(visit, conv, rows, open, text = '') {
+  const need = conv.state.need;
+  if (!visit && need && !conv.state.dispatchKey && !conv.state.emergency) { // ask for what is missing, never repeat an offer they already answered
+    const es = conv.lang === 'es', first = need.find((x) => !/problem|open time/.test(x));
+    const lead = G.asksPrice(text) && conv.brand === 'shain' && /tune ?-?up|mantenimiento/i.test(text) && Date.now() < Date.parse('2027-02-01T06:00:00Z') ? (es ? 'El mantenimiento de calefacción cuesta $49.' : 'A heating tune-up is $49.') : G.asksPrice(text) ? '' : /\?/.test(text) ? (es ? 'Buena pregunta. Nuestro equipo le contesta eso al confirmar la visita.' : 'Good question. Our team will answer that when they confirm your visit.') : '';
+    if (!need.some((x) => /open time/.test(x)) && first) return `${lead} ${L(/street|city/.test(first) ? T.ask.address : /name/.test(first) ? T.ask.name : T.ask.phone, conv.lang)}`.trim();
+    if (lead && open.length) { const two = open.slice(0, 2).map((o) => `${dayLabel(o.day, conv.lang)}, ${winText(o.win, conv.lang)}`); return es ? `${lead} Tengo ${two.join(' o ')}. ¿Cuál le conviene?` : `${lead} I have ${two.join(', or ')}. Which works better?`; }
+  }
   const es = conv.lang === 'es';
   if (visit) return es ? '¿Hay algo más en que le pueda ayudar con su visita?' : 'Is there anything else I can help you with for your visit?';
   if (conv.state.dispatchKey) return es ? 'Nuestro equipo ya está avisado y le va a llamar. ¿Hay algo más que deban saber?' : 'Our team has been alerted and will call you. Is there anything else they should know?';

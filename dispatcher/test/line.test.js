@@ -100,3 +100,12 @@ test('the owner phone is for Shain emergencies only', async () => {
   const id = env.DB.raw.prepare("SELECT id FROM conv WHERE call_sid='CB1'").get().id; assert.ok(!/<Dial/.test((await twilio(env, `/twilio/after?conv=${id}`, { CallSid: 'CB1' })).body));
   await sms(env, 'I smell gas', '+19725550115'); assert.equal(mine(), 2, 'one text and one call');
 });
+test('on a call, the confirmation text waits for the caller to hear it', async () => {
+  const { env, sent } = setup(async (m, b) => (isNote(b) ? note({ name: 'Dana Cruz', address: '1422 Oak Hollow Dr', city: 'Mesquite', issue: 'furnace', day: D, window: '8-10' }) : say('You are all set.'))); await own(env, 'overview'); live(env);
+  const a = await own(env, 'turn', { brand: 'shain', channel: 'call', phone: '9725550142', text: 'furnace out, Dana Cruz 1422 Oak Hollow Dr Mesquite, eight' });
+  assert.ok(a.booked); assert.ok(!a.text); const b = await own(env, 'turn', { conv: a.conv, text: 'yes thanks' }); assert.match(b.text.body, /1422 Oak Hollow Dr/);
+  await twilio(env, '/twilio/voice', { From: '+19725550111', To: LINE, CallSid: 'CH1' }); const id = env.DB.raw.prepare("SELECT id FROM conv WHERE call_sid='CH1'").get().id;
+  env.DB.raw.prepare("UPDATE visit SET conv=?").run(id); env.DB.raw.prepare("UPDATE conv SET state='{\"textDue\":\"x\"}' WHERE id=?").run(id);
+  await twilio(env, '/twilio/status', { CallSid: 'CH1' }); await twilio(env, '/twilio/status', { CallSid: 'CH1' });
+  assert.equal(sent.filter((x) => /your visit is/.test(x.form.Body || '')).length, 1);
+});
