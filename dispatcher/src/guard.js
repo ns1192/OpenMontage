@@ -2,13 +2,14 @@
 export const isSpanish = (t) => {
   const s = ` ${t.toLowerCase()} `;
   // Only words English speakers don't say. Street and family names (Los Altos, Garcia, Del Rio) must not flip a call.
-  const strong = s.match(/[^a-záéíóúñ](hola|gracias|necesito|quiero|quisiera|tengo|calefacci[oó]n|calentador|por favor|buenos|buenas|tardes|noches|cu[aá]nto|cu[aá]ndo|cuesta|est[aá]|estoy|estamos|funciona|puede|pueden|ma[nñ]ana|se[nñ]ora?|techo|gotera|hoy|vivo|ni[nñ]os?|beb[eé]|huele|pero|tambi[eé]n|porque|qu[eé]|cocina|ba[nñ]o|jueves|viernes|martes|lunes|mi[eé]rcoles|s[aá]bado|aqu[ií]|ayer|muy|usted|ustedes|se me|no me|lo que|es que|a las|en la|en el|de la|mi casa|el aire|la casa)(?=[^a-záéíóúñ])/g) || [];
+  const strong = s.match(/[^a-záéíóúñ](hola|ola|mucho|mucha|afuera|abuel[oa]|ella|alguien|viene|ventanas?|calent[oó]n|gracias|necesito|quiero|quisiera|tengo|calefacci[oó]n|calentador|por favor|buenos|buenas|tardes|noches|cu[aá]nto|cu[aá]ndo|cuesta|est[aá]|estoy|estamos|funciona|puede|pueden|ma[nñ]ana|se[nñ]ora?|techo|gotera|hoy|vivo|ni[nñ]os?|beb[eé]|huele|pero|tambi[eé]n|porque|qu[eé]|cocina|ba[nñ]o|jueves|viernes|martes|lunes|mi[eé]rcoles|s[aá]bado|aqu[ií]|ayer|muy|usted|ustedes|se me|no me|lo que|es que|a las|en la|en el|de la|mi casa|el aire|la casa)(?=[^a-záéíóúñ])/g) || [];
   const en = s.match(/[^a-z](the|and|you|my|is|are|can|need|have|what|how|we|your|for|with|please)(?=[^a-z])/g) || [];
   if (/[¿¡]/.test(s) || /^\s*(hola|gracias|s[ií] por favor|buenas|buenos d[ií]as)\b/.test(s)) return en.length < 3;
   return strong.length >= 2 && strong.length > en.length;
 };
 
 const RULES = [
+  ['panel', /\b(water|leak\w*|wet|drip\w*|pouring|rain)\b[^.?!]{0,80}\b((breaker|electrical|electric|fuse|power) ?(box|panel)|breakers)\b|\b((breaker|electrical|electric|fuse|power) ?(box|panel))\b[^.?!]{0,60}\b(water|wet|leak\w*|drip\w*|buzz\w*|hot|arcing|popping|crackling)\b|\bagua\b[^.?!]{0,60}\b(caja|panel|tablero) (de breakers|el[eé]ctric[oa]|de fusibles)/i],
   ['gas', /(smell|smells|smelled|smelling|odor|scent|stink|stinks|whiff)[^.?!]{0,40}\b(gas|rotten eggs?|sulfur)\b/i],
   ['gas', /\b(gas|rotten egg|sulfur)\b[^.?!]{0,16}\b(smell|odor|leak|leaking|hissing)\b/i],
   ['gas', /(huele|olor|oler|oliendo)[^.?!]{0,30}\b(gas|huevos? podridos?)\b|(fuga|escape) de gas/i],
@@ -16,12 +17,17 @@ const RULES = [
   ['co', /\b(co2?|c\.o\.|see oh)( |-)?(alarm|detector|monitor|sensor)\b[^.?!]{0,40}\b(going off|goes off|went off|beeping|sounding|ringing|chirping|screaming|blaring|triggered)/i],
   ['co', /\b(alarm|detector)\b[^.?!]{0,30}\b(going off|went off|beeping|screaming|blaring)[^.?!]{0,40}\b(carbon monoxide|monoxide)\b/i],
   ['co', /mon[oó]xido[^.?!]{0,50}(son[oó]|sonando|suena|pit|activ)|(alarma|detector)[^.?!]{0,40}(son[oó]|sonando|suena|pitando)[^.?!]{0,30}mon[oó]xido/i],
+  ['co', /(alarma|detector|sensor)[^.?!]{0,40}mon[oó] ?[oó]?xido[^.?!]{0,40}(son|suen|pit|para|activ|apag)|mon[oó] ?[oó]?xido[^.?!]{0,60}(suena|sonar|sonando|son[oó]|pita|no para|activ)/i],
+  ['co', /\b(monoxide|mon[oó] ?[oó]?xido|co (alarm|detector))\b[^?!]{0,120}\b(headache|dizzy|nause\w*|throw\w* up|threw up|vomit\w*|passed out|faint\w*|mare\w*|dolor de cabeza|desmay\w*)|\b(alarm|alarma|detector)\b[^?!]{0,80}\b(headache|dizzy|threw up|throwing up|vomit\w*|mareo|mareada|mareado|dolor de cabeza|desmay\w*)/i],
+  ['fire', /\b(furnace|heater|thermostat|attic unit|air handler|vents?|calefacci[oó]n|calent[oó]n)\b(?![^.?!]*\b(outside|outdoor|yard|heat pump)\b)[^.?!]{0,15}\b(is |'?s |are |started |keeps |est[aá] )(a )?(smok(ing|in'?)\b|echando humo|humeando)/i],
   ['fire', /\b(on fire|flames?|caught fire|smoke (is )?(coming|pouring|billowing)|smoking right now)\b|\b(en llamas|incendio|sale humo|saliendo humo)\b/i],
   ['burning', /\b(burning (smell|plastic|electrical)|smells? like (it'?s |something('?s)? )?burning|smell(s|ing)? burn(t|ing)|sparks?\b|sparking|electrical smell)|huele a (quemado|cable)|olor a quemado|chispas?/i],
 ];
 const QUESTION_ONLY = /\b(do(es)? (you|the|your|a)|can you|do i need|should i|is it included|include|how much|what('s| is) the (price|cost))\b/i;
 const NEGATED = /\b(no|not|don'?t|doesn'?t|isn'?t|never|without|any)\b[^.?!,]{0,20}\b(smell|gas|odor|sparks?|flames?|fire|smoke|beep|alarm)/i;
 const NORMAL_DUST = /first time (this|we|i)[^.?!]{0,40}(year|season|winter)|dust/i;
+// One chirp a minute is a tired battery, not the alarm.
+export const slowChirp = (t) => /\bchirp\w*\b/i.test(t) && /\b(once|one chirp|single|every (so often|minute|min|\d+ (seconds|secs|minutes|min)|thirty|couple|few)|a min(ute)?|per min(ute)?|now and then|low battery)\b/i.test(t) && !/\b(headache|dizzy|sick|nause\w*|throw\w* up|faint\w*|loud alarm|non ?stop|four (loud )?beeps)\b/i.test(t.replace(/\b(no(body| one)?|not|isn'?t|without)\b[^.?!,]{0,30}/gi, ' '));
 // Returns 'gas' | 'co' | 'fire' | 'burning' | null
 export function emergency(text) {
   for (const s of text.replace(/\b(see oh eye|c\.?o\.?i\.?|certificate of insurance)\b/gi, 'certificate').replace(/\bc\.\s?o\.?(?=\s)/gi, 'co').split(/(?<=[.?!])\s+/)) {
@@ -30,6 +36,7 @@ export function emergency(text) {
       if (NEGATED.test(s) && !/(can'?t|cannot|won'?t|not sure)/i.test(s)) continue;
       if (QUESTION_ONLY.test(s) && !/\b(i|we|my|our|right now|going off|smell(s|ing)?)\b/i.test(s)) continue;
       if (kind === 'fire' && /\b(fire ?place|fire ?pit|pilot|burner|flame sensor|fired|blue flame)\b/i.test(s) && !/(on fire|smoke)/i.test(s)) continue;
+      if (kind === 'co' && slowChirp(s)) continue;
       if (kind === 'burning' && /spark(plug| plug)/i.test(s)) continue;
       return kind;
     }
@@ -37,6 +44,10 @@ export function emergency(text) {
   return null;
 }
 export const SAFETY = {
+  panel: {
+    en: 'Water near electricity is an emergency. Step out of the water and keep everyone away from that panel. Don\'t touch the panel or flip any breakers. Call 911 now, and your power company can shut the power off from outside. I\'m alerting our team right now too. Once you\'re clear, what\'s the address?',
+    es: 'El agua cerca de la electricidad es una emergencia. Salga del agua y mantenga a todos lejos de ese panel. No toque el panel ni los interruptores. Llame al 911 ahora, y su compañía de luz puede cortar la corriente desde afuera. Ya estoy avisando a nuestro equipo. Cuando esté a salvo, ¿cuál es la dirección?',
+  },
   gas: {
     en: 'This is a safety emergency. Please get everyone out of the house right now. Don\'t flip any switches or touch the thermostat. From outside, call 911 or your gas company. I\'m alerting our team right now too. Once you\'re outside, what\'s the address?',
     es: 'Esto es una emergencia. Por favor saque a todos de la casa ahora mismo. No toque interruptores ni el termostato. Desde afuera, llame al 911 o a su compañía de gas. Ya estoy avisando a nuestro equipo. Cuando esté afuera, ¿cuál es la dirección?',
@@ -115,7 +126,7 @@ export function brandProblem(brand, t) {
   return null;
 }
 // Asked what it costs: the reply has to answer that before anything else.
-export const asksPrice = (t) => /\b(how much|what('s| is| does| do| would| will)[^.?!]{0,30}\b(cost|price|charge|run me|fee)|price|cost|ballpark|quote me|rates?|charge)\b|\bcu[aá]nto\b|\bprecio\b/i.test(t);
+export const asksPrice = (t) => /\b(how much|what('s| is| does| do| would| will)[^.?!]{0,30}\b(cost|price|charge|run me|fee)|what'?s it cost|price|cost|ballpark|quote me|rates?|charge)\b|\bcu[aá]nto\b|\bcobran\b|\bprecio\b/i.test(t);
 export const answersPrice = (brand, t) => (brand === 'oc' ? /\b(free|gratis|estimate|estimado)\b/i.test(t) : dollars(t).length > 0 || /\b(written|in writing|por escrito)\b/i.test(t));
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'], DIAS = ['domingo', 'lunes', 'martes', 'mi[eé]rcoles', 'jueves', 'viernes', 's[aá]bado'];
@@ -135,14 +146,46 @@ export function hazard(raw) {
   if (/\b(water|leak|leaking|dripping|pouring|agua|gotea|goteando)\b/i.test(t) && /\b(ceiling|light|outlet|fixture|techo|l[aá]mpara|foco|luz)\b/i.test(t) && !/\b(last (week|month|year)|stain only|old stain)\b/i.test(t)) return 'water';
   if (/\b(no heat|heat(er|ing)?('s| is| has| just)?( been)? (out|off|quit|died|broke|broken|not work|down|stopped)|heat (quit|died|stopped)|furnace[^.?!]{0,30}(out|quit|died|broke|not|stopped|won'?t)|sin calefacci[oó]n|calefacci[oó]n[^.?!]{0,25}no|freezing in|calentador[^.?!]{0,20}no)\b/i.test(t)
     && /\b(baby|infant|newborn|month[- ]old|week[- ]old|toddler|elderly|oxygen|(seventy|eighty|ninety)([- ]\w+)?( years?)?( old)?|[789]\d( years?)?([- ]old)|grandm|grandp|my (mom|mother|dad|father)|wheelchair|beb[eé]|reci[eé]n nacido|abuel|anciana?o?|mi (mam[aá]|pap[aá]))/i.test(t)) return 'cold';
+  if (/\bsmok(e|es|ing|in)\b/i.test(t) && /\b(heat pump|heap hump|outdoor unit|outside unit|condenser|out (in|by|yonder)|outside|yard)\b/i.test(t) && !/\b(fire ?pit|grill|cigar\w*|neighbor)\b/i.test(t)) return 'smoke';
   if (/\b(bang|banging|boom|explo|loud pop)\w*\b/i.test(t) && /\b(furnace|heater|heat|starts|kicks on|lights)\b/i.test(t)) return 'bang';
   return null;
 }
 export const HAZARD = {
   water: { en: 'First, stay safe: turn the heating and air system off at the thermostat, keep everyone away from the wet ceiling, and don\'t touch that light or its switch. If you can safely reach the breaker panel, shut that light\'s breaker off. Please stay off the roof.', es: 'Primero, su seguridad: apague el sistema en el termostato, aléjense del techo mojado, y no toque esa lámpara ni el apagador. Si puede llegar sin peligro al panel eléctrico, apague ese interruptor. Por favor no se suba al techo.' },
   cold: { en: 'Let\'s keep them warm first: extra layers and blankets, everyone in one room with the door shut, and don\'t use the oven or a grill for heat. If it keeps dropping, take them somewhere warm tonight. If anyone is hard to wake, confused or shivering badly, call 911.', es: 'Primero, que estén calientitos: más ropa y cobijas, todos en un solo cuarto con la puerta cerrada, y no use el horno ni un asador para calentar. Si sigue bajando la temperatura, llévelos a un lugar cálido esta noche. Si alguien no despierta bien, está confundido o tiembla mucho, llame al 911.' },
+  smoke: { en: 'Please turn it off at the thermostat now, to be safe. If you see flames or smell burning, keep everyone away from it and call 911. In cold weather a heat pump can also give off steam while it defrosts, which looks like smoke. Do you smell anything burning, or does it look more like steam?', es: 'Por seguridad, apáguelo en el termostato ahora. Si ve llamas o huele a quemado, aléjense y llame al 911. En el frío, una bomba de calor también puede soltar vapor al descongelarse, y parece humo. ¿Huele a quemado o se ve más como vapor?' },
   bang: { en: 'A bang when it lights can be gas building up, so please turn the furnace off at the thermostat and leave it off until we look at it. Do you smell any gas right now?', es: 'Un golpe fuerte al encender puede ser gas acumulado. Apague la calefacción en el termostato y déjela apagada hasta que la revisemos. ¿Huele a gas en este momento?' },
 };
 
 export const noShow = (t) => /\b(no ?body|no one|noone|nobody|never|you (guys|people)?|y'?all|they|he|tech\w*)\b[^.?!]{0,30}\b(showed( up)?|no[- ]show\w*|didn'?t (show|come)|never (came|showed|called))\b|\b(waited|waiting|sat (here|around))\b[^.?!]{0,40}\b(all (day|morning|afternoon)|hours)\b|\bnadie (vino|lleg[oó])\b|\bno (lleg[oó]|vino) nadie\b/i.test(t) && !/\b(other|another|last|different) (company|guy|guys|contractor)\b/i.test(t);
 export const asksExtraFee = (t) => /\b(extra|more|additional|adicional|m[aá]s|weekend|after[- ]hours)\b[^.?!]{0,30}\b(charge|fee|cost|cargo|cuesta)|\b(cost|charge|cuesta|cobran)\b[^.?!]{0,25}\b(extra|more|m[aá]s|adicional)\b/i.test(t) && /\b(saturday|weekend|after[- ]hours|tonight|evening|s[aá]bado|fin de semana|esta noche)\b/i.test(t) && /\?|^(is|does|do|will|are)\b|\byes or no\b/i.test(t);
+
+// Said again with the address, so nobody goes back in while they wait.
+export const STAY = {
+  gas: { en: 'Stay outside, and don\'t go back in to open windows or get anything.', es: 'Quédense afuera y no vuelvan a entrar, ni para abrir ventanas ni por nada.' },
+  co: { en: 'Stay in the fresh air until the fire department says it\'s safe.', es: 'Quédense al aire libre hasta que los bomberos digan que es seguro.' },
+  fire: { en: 'Stay outside and let the fire department handle it.', es: 'Quédense afuera y dejen que los bomberos se encarguen.' },
+  burning: { en: 'Leave the system off, and call 911 if you see smoke or flames.', es: 'Deje el sistema apagado, y llame al 911 si ve humo o llamas.' },
+  panel: { en: 'Don\'t touch the breakers. Stay out of the water and away from the panel, and call 911 if you haven\'t yet.', es: 'No toque los interruptores. No pise el agua, aléjese del panel, y llame al 911 si no lo ha hecho.' },
+};
+export const isQuestion = (t) => /\?|(^|[.!,] *|\b(so|but|and|or) )(can|could|do|does|is|are|will|would|should|what|how|when|who|why) (you|i|it|y'?all|there|that|this|your|they|we|somebody|someone)\b/i.test(t);
+export const isCallback = (t) => /\b(y'?all|you( guys)?|your (guy|tech\w*|team|crew))\b[^.?!]{0,25}\b(fixed|repaired|replaced|put in|installed|worked on|serviced|came out)\b/i.test(t) && /\b(again|same (thing|problem|issue)|back|still|stopped)\b/i.test(t);
+export const promisesFree = (t) => /\b(no charge|not be charged|won'?t be charged|free of charge|for free|no cost|fee is waived under|covered at no)\b/i.test(t);
+export const isMoving = (t) => /\b(resched\w*|(have|got) (me|y'?all|you|an? appointment)[^.?!]{0,40}\b(down|coming|today|tomorrow)|(move|moving|change) (my|the|it|our) ?(appointment|visit|time)?)\b/i.test(t);
+export const claimsCanceled = (t) => /\b(visit|appointment|it|that|today'?s( one)?)\b[^.?!]{0,30}\b(is|has been|are|was) (now )?cancel/i.test(t) || /\bi('?ve| have)? cancel/i.test(t);
+export const asksProblem = (t) => /\bwhat\b[^.?!]{0,40}\b(problem|issue|project|going on|happening)\b[^.?!]{0,60}\?/i.test(t);
+
+// "My neighbor paid 300, can you match it?" Returns the figure.
+export const haggles = (t) => { const m = t.match(/\b(dej[ae]n? en|me lo (hace|haces|dan) (en|por)|match|do it for|for only|knock it down to|le cobraron|cobraron|charged|paid|quoted( me)?)\b[^.?!\d]{0,25}\$?(\d{2,3}(?:,?\d{3})?)\b(?! ?(am|pm|st|nd|rd|th|dr|ln|degrees|grados|years|a[nñ]os))/i); return m && +m[5].replace(',', '') >= 50 ? +m[5].replace(',', '') : 0; };
+export const wantsCancel = (t) => /\b(cancel|cancelar|cancele|cancelen)\b/i.test(t) && /\b(appointment|appt|visit|booking|cita|visita|tomorrow|today|ma[nñ]ana|hoy|for (mon|tues|wednes|thurs|fri|satur)day)\b/i.test(t) && !/\b(club|plan|member\w*|membres[ií]a|if i|can i cancel any|policy)\b/i.test(t);
+// "Saturday, January 11" when January 11 is a Monday, or offering a Sunday.
+export function calendarProblem(t, today) {
+  const MON = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+  for (const m of t.toLowerCase().matchAll(/\b(sun|mon|tues|wednes|thurs|fri|satur)day,? (?:the )?([a-z]+) (\d{1,2})\b/g)) {
+    const mo = MON.indexOf(m[2]); if (mo < 0) continue;
+    const y = +today.slice(0, 4) + (mo + 1 < +today.slice(5, 7) ? 1 : 0), d = new Date(Date.UTC(y, mo, +m[3])).getUTCDay();
+    if (DAYS[d] !== m[1] + 'day') return `${MON[mo]} ${m[3]} is a ${DAYS[d]}, not a ${m[1]}day. Use the dates in OPEN TIMES.`;
+  }
+  for (const s of t.split(/(?<=[.?!])\s+/)) if (/\b(sunday|domingo)\b/i.test(s) && !/\b(not|no|don'?t|isn'?t|closed|can'?t|except|through)\b/i.test(s)) return 'We do not book visits on Sundays. Say so, and offer the closest times in OPEN TIMES, or the on-call team now if it cannot wait.';
+  return null;
+}

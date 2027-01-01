@@ -29,6 +29,7 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0
 // Speech recognition clips and misspells city names: allow one slip in longer names.
 export function nearCity(brand, city) {
   const cap = (c) => c.replace(/\b\w/g, (x) => x.toUpperCase()), list = BRANDS[brand].cities;
+  if (city === 'terrible' && list.includes('terrell')) return 'Terrell'; // how speech recognition hears it
   if (list.includes(city)) return cap(city);
   if (city.length < 5) return '';
   const off = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; const x = a.slice(i), y = b.slice(i); return x.slice(1) === y || y.slice(1) === x || x.slice(1) === y.slice(1); };
@@ -61,7 +62,7 @@ export function heard(brand, said) {
   for (const c of BRANDS[brand].cities) for (const m of t.matchAll(new RegExp(`\\b${c}\\b(?! (st|street|dr|drive|ln|lane|rd|road|ave|blvd|ct|way|trl|trail|circle|pkwy)\\b)`, 'g'))) if (m.index >= at) { at = m.index; out.city = c.replace(/\b\w/g, (x) => x.toUpperCase()); }
   const lines = said.split('\n').reverse();
   for (const l of lines) { const m = l.match(STREET); if (m) { out.address = m[0].trim(); break; } }
-  const NOT = /^(its|it|the|at|on|in|my|address|is|im|we|were|and|also|then|ok|yes|yeah|no|thanks|calle|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|morning|afternoon|january|february|december|heater|furnace|apartment|apt|unit|suite|north|south|east|west|calling|having|looking|trying|not|just|here|going|from|with|good|sorry|about|a|an|so)$/i;
+  const NOT = /^(its|it|the|at|on|in|my|address|is|im|we|were|and|also|then|ok|yes|yeah|no|thanks|calle|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|morning|afternoon|january|february|december|heater|furnace|apartment|apt|unit|suite|north|south|east|west|calling|having|looking|trying|not|just|here|going|wanting|needing|wondering|freezing|moving|asking|hoping|getting|texting|standing|waiting|interested|one|from|with|good|sorry|about|a|an|so)$/i;
   for (const l of lines) {
     const m = l.match(/\b(?:my name(?:'s| is)|name is|name's|this is|i am|i'm|me llamo|mi nombre es|soy)\s+([\p{L}'-]+(?:\s+[\p{L}'-]+)?)/iu) || l.match(/(?:^|[.,!?]\s*)\s*(\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]+)?)[,.]?\s+(?=\d{1,5}\s+\p{L})/u);
     const words = m && m[1].split(/\s+/).filter((w, i, a) => !NOT.test(w) && !(i && NOT.test(a[0])));
@@ -74,7 +75,8 @@ export function readback(v, brand, lang, verb = 'book') {
   const es = lang === 'es', B = BRANDS[brand], when = `${dayLabel(v.day, lang)}, ${winText(v.win, lang)}`;
   const place = `${v.address}, ${v.city}`, ph = showPhone(v.phone);
   const second = /second opinion|segunda opini/i.test(v.issue || '');
-  const fee = second ? (es ? ' La segunda opinión es gratis. Tenga a la mano la cotización por escrito.' : ' The second opinion is free. Please have the written quote handy.') : brand === 'shain' ? (dow(v.day) === 6
+  const back = /RETURN VISIT/.test(v.issue || '');
+  const fee = back ? (es ? ' Es una visita de regreso por nuestra garantía de 1 año de mano de obra. Nuestro equipo revisa con usted cualquier cargo antes de empezar.' : ' This is a return visit under our 1-year workmanship warranty, and our team goes over any charge with you before work starts.') : second ? (es ? ' La segunda opinión es gratis. Tenga a la mano la cotización por escrito.' : ' The second opinion is free. Please have the written quote handy.') : brand === 'shain' ? (dow(v.day) === 6
     ? (es ? ' La visita cuesta $49, sin costo si hace la reparación, más $139 por fin de semana, sin costo para miembros del Allstar Club.' : ' The service call is $49, waived if you go ahead with the repair, plus the $139 weekend fee, waived for Allstar Club members.')
     : (v.tuneup ? '' : es ? ' La visita cuesta $49, sin costo si hace la reparación.' : ' The service call is $49, waived if you go ahead with the repair.'))
     : (es ? ' El estimado es gratis.' : ' The estimate is free.');
@@ -242,10 +244,11 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
 
   const em = G.emergency(text);
   if (em && !(st.alerted ||= []).includes(em)) {
+    if (/\b(huele|olor|fuga|humo|chispas?|mon[oó]xido|incendio|llamas|agua)\b/i.test(text) && !/\b(the|is|my|and)\b/i.test(text)) conv.lang = 'es';
     st.alerted.push(em); st.emergency = em; conv.service_call = 1; conv.outcome = 'dispatched';
-    st.paged = { gas: 'gas smell', co: 'carbon monoxide alarm', fire: 'smoke or fire', burning: 'burning smell or sparks' }[em];
+    st.paged = { gas: 'gas smell', co: 'carbon monoxide alarm', fire: 'smoke or fire', burning: 'burning smell or sparks', panel: 'water at the electrical panel' }[em];
     await alertTeam(env, conv, 'emergency', `EMERGENCY, ${st.paged}: "${plain(text, 200)}"`, now);
-    return done(L(G.SAFETY[em], lang), { emergency: em });
+    return done(L(G.SAFETY[em], conv.lang), { emergency: em });
   }
 
   if (st.emergency && /\b(no|not|isn'?t|there'?s no|wrong|misunderst|never said)\b[^.?!]{0,40}\b(alarm|gas|emergency|smell|fire|smoke|detector|leak)\b|\bcertificate\b|no (hay|es) (una )?(alarma|emergencia|gas)/i.test(text) && !st.cleared) {
@@ -256,6 +259,25 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
   if (G.asksIfRobot(text) && !st.told) { st.told = true; if (text.split(/\s+/).length < 16) return done(lang === 'es' ? `Soy un asistente de inteligencia artificial de ${B.short}. Puedo contestar preguntas, agendar una visita o pasarle con una persona. ¿En qué le ayudo?` : `I'm an AI assistant for ${B.short}. I can answer questions, book your visit, or get you to a person. What's going on?`); }
   if (G.isFrustrated(text)) st.strikes = (st.strikes || 0) + 1;
   if (brand === 'shain' && !st.emergency && /\b(club|membership|member ?plans?|maintenance plans?|membres[ií]a|plan(es)? de mantenimiento)\b/i.test(text) && (G.asksPrice(text) || /\b(what|tell me|how does|include|get with|worth|qu[eé]|incluye|c[oó]mo)\b/i.test(text)) && !st.club && text.split(/\s+/).length < 25) { st.club = true; return done(L(T.club, lang)); }
+  if (!st.emergency && !st.chirp && G.slowChirp(text) && /\b(co2?|carbon|monoxide|smoke|detector|alarm)\b/i.test(text)) {
+    st.chirp = true;
+    return done(lang === 'es' ? 'Un solo pitido por minuto casi siempre es la batería baja o un detector viejo. Cámbiele la batería, y si tiene más de 7 años, cambie el detector. Si suena fuerte y seguido, o alguien tiene dolor de cabeza o mareo, salgan de la casa y llamen al 911. ¿Todos se sienten bien?' : 'One chirp a minute is almost always a low battery or an old detector. Change the battery, and if it\'s over 7 years old, replace it. If it ever sounds loud and steady, or anyone has a headache or feels dizzy, get everyone out and call 911. Is everyone feeling okay right now?');
+  }
+  if (st.dispatchKey && /\b(tell them|let them know|make sure they know|d[ií]gales)\b/i.test(text)) {
+    await alertTeam(env, conv, 'update', `UPDATE: "${plain(text, 300)}"`, now);
+    return done(lang === 'es' ? 'Listo, ya se lo agregué al aviso para nuestro equipo. Si algo empeora, llame al 911.' : 'Done, I\'ve added that to the alert for our team. If anything gets worse, call 911.');
+  }
+  const bid = brand === 'shain' && !st.emergency ? G.haggles(text) : 0;
+  if (bid && !/\b(new (system|unit|furnace)|replac|full system|remodel)/i.test(text)) return done(lang === 'es' ? `No le puedo prometer $${bid}, porque cada equipo es distinto. La visita cuesta $49, sin costo si hace la reparación, y la mayoría de las reparaciones cuestan entre $102 y $1,600. El técnico le da el precio exacto por escrito antes de empezar. ¿Quiere que le busque una hora?` : `I can't promise $${bid}, because every system is different. The service call is $49, waived if you go ahead with the repair, and most repairs run $102 to $1,600. The technician gives you the exact price in writing before any work. Want me to find you a time?`);
+  if (!st.emergency && (st.cancelAsk === 1 || G.wantsCancel(text)) && !(await S.getVisit(db, conv.id))) {
+    if (!st.cancelAsk) { st.cancelAsk = 1; return done(lang === 'es' ? 'Claro. Esa cita no la puedo ver desde aquí, así que le paso la cancelación a nuestro equipo. ¿A nombre de quién está, y en qué dirección?' : 'Of course. I can\'t see that visit from here, so I\'ll pass the cancellation to our team. What name and address is it under?'); }
+    if (st.cancelAsk === 1) {
+      st.cancelAsk = 2; st.paged ||= 'a cancellation'; conv.outcome ||= 'message';
+      const all = (await S.getMsgs(db, conv.id)).filter((m) => m.role === 'customer').map((m) => m.body).join(' / ');
+      await alertTeam(env, conv, 'message', `CANCEL a visit: ${plain(all, 500)}`, now);
+      return done(lang === 'es' ? 'Gracias. Ya le pasé la cancelación a nuestro equipo, y ellos se la confirman. No sé de ningún cargo por cancelar, pero ellos también se lo confirman. ¿Algo más?' : 'Thank you. I\'ve passed the cancellation to our team, and they\'ll confirm it with you. I don\'t know of any fee for canceling, and they\'ll confirm that too. Anything else?');
+    }
+  }
   if (G.noShow(text) && !st.noShow) {
     st.noShow = true; st.strikes = 0; conv.service_call = 1;
     await alertTeam(env, conv, 'message', `MISSED VISIT, please call back: "${plain(text, 300)}"`, now);
@@ -271,7 +293,7 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
   const hz = !st.emergency && G.hazard(said);
   if (hz && !(st.hazards ||= []).includes(hz) && (brand === 'shain' || hz === 'water')) {
     st.hazards.push(hz); conv.service_call = 1; prefix = L(G.HAZARD[hz], lang) + ' ';
-    if (hz === 'bang') return done(prefix.trim());
+    if (hz === 'bang' || hz === 'smoke') return done(prefix.trim());
   }
   let visit = await S.getVisit(db, conv.id);
   const busy = brand === 'shain' ? await S.kvGet(db, 'busy:shain', []) : await S.kvGet(db, 'busy:oc', []);
@@ -286,8 +308,33 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
   const messages = [{ role: 'system', content: mk() }, ...history.map((m) => ({ role: m.role === 'customer' ? 'user' : 'assistant', content: m.body + (m.note ? `\n[Photo shows: ${m.note}]` : '') }))];
   if (!history.length || history.at(-1).role !== 'customer') messages.push({ role: 'user', content: text + (photoNote ? `\n[Photo shows: ${photoNote}]` : '') });
 
-  let need = null; const hzNow = (st.hazards || []).some((h) => h !== 'bang');
   const deadline = Date.now() + 9000;
+  if (G.isCallback(said) && brand === 'shain') st.callback = true;
+  if (!visit && G.isMoving(said)) st.moving = true;
+  // Booking and alert replies are fixed text, so a question asked in the same breath gets its own one-line answer first.
+  const withAnswer = async (r) => {
+    if (!G.isQuestion(text) || r.canceled) return prefix + r.reply;
+    if (st.emergency || (st.dispatchKey && /\b(when|how (long|soon)|cu[aá]ndo|cu[aá]nto tarda)\b/i.test(text))) return prefix + (st.emergency ? '' : lang === 'es' ? 'No le puedo dar una hora exacta, pero ya saben que es urgente. ' : 'I can\'t give you an exact time, but they know it\'s urgent. ') + r.reply;
+    const a = await ask(env, MODELS[0], { max_tokens: 90, messages: [...messages, { role: 'user', content: '[SYSTEM, not the customer] The booking details are handled separately. In ONE short sentence, answer only the question in the customer\'s last message. No greeting, no question back, nothing about the booking, time or address. If you are not sure, say our team will tell them. If there was no real question, reply exactly: NONE' }] }, Math.min(2500, Math.max(500, deadline - Date.now()))).catch(() => null);
+    const s = a?.text && clean(a.text, call);
+    return prefix + (!s || /\bNONE\b/.test(s) || s.length > 260 || /\?/.test(s) || badReply(s) ? '' : s + ' ') + r.reply;
+  };
+  const badReply = (s) => G.leaksNotes(s) || G.dateProblem(s, dow(local(now).day)) || G.priceProblem(s, allowed, pairs) || G.brandProblem(brand, s) || G.promisesTime(s) || (st.callback && G.promisesFree(s)) || G.claimsCanceled(s);
+  // The caller fixes the address after the team was alerted: send the corrected one.
+  if (st.dispatchKey && !visit && /\d|\bno\b|\b(not|wrong|actually|it'?s|spell)\b/i.test(text)) {
+    const n = await takeNotes(env, conv, history, now, Date.now() + 3500).catch(() => null);
+    if (n && /\d/.test(n.address) && /\p{L}{2,}/u.test(n.address)) {
+      const city = n.city || st.dispatched?.city || known.city, r = await runTool(env, conv, { name: 'dispatch_now', args: { name: n.name || st.dispatched?.name || '', address: tidy(n.address, city), city, issue: n.issue || st.dispatched?.issue || 'urgent call' } }, { now, open, visit, said, brand, lang });
+      if (r.reply) return done(await withAnswer(r), r);
+    }
+  }
+  // A second contact, such as a tenant, goes on the visit.
+  const other = visit && (text.match(/\(?\d{3}\)?[-. ]?\d{3}[-. ]?\d{4}\b/) || [])[0];
+  if (other && digits10(other) !== digits10(visit.phone) && !/\b(my|mine|me|mi)\b[^.?!]{0,20}\b(number|cell|phone|n[uú]mero|celular)\b|\b(change|instead|wrong)\b/i.test(text)) {
+    await db.prepare('UPDATE visit SET issue=substr(issue||?,1,500) WHERE id=?').bind(` | Contact: ${plain(text, 120)}`, visit.id).run();
+    return done(lang === 'es' ? `Listo, agregué ese contacto, ${showPhone(other)}, a su visita para nuestro equipo.` : `Got it. I've added that contact, ${showPhone(other)}, to your visit for our team.`);
+  }
+  let need = null; const hzNow = (st.hazards || []).some((h) => h !== 'bang' && h !== 'smoke');
   if (visit && st.turns > 1 && !G.asksPrice(text) && /\d|\b(mon|tues|wednes|thurs|fri|satur)day|tomorrow|today|morning|afternoon|instead|change|move|resched|wrong|actually|no,|spell|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|ma[nñ]ana|tarde|cambi|mejor/i.test(text)) {
     const n = await takeNotes(env, conv, history, now, deadline).catch(() => null);
     if (n) {
@@ -301,7 +348,7 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
       if (n.name && norm(n.name) !== norm(visit.name) && !norm(visit.name).includes(norm(n.name))) args.name = n.name;
       if (Object.keys(args).length) {
         const r = await runTool(env, conv, { name: 'change_visit', args }, { now, open, visit, said, brand, lang });
-        if (r.reply) return done(prefix + r.reply, r);
+        if (r.reply) return done(await withAnswer(r), r);
       }
     }
   }
@@ -309,22 +356,23 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
     const n = await takeNotes(env, conv, history, now, deadline).catch(() => null);
     if (n) {
       const old = st.notes || {}; st.notes = n;
-      const place = { name: n.name || old.name || known.name, address: tidy(/\p{L}{2,}/u.test(n.address) ? n.address : known.address || n.address, n.city || known.city), city: n.city || known.city, issue: n.issue || old.issue, phone: '' };
+      const place = { name: n.name || old.name || known.name, address: tidy(/\p{L}{2,}/u.test(n.address) ? n.address : known.address || n.address, n.city || known.city), city: n.city || known.city, issue: (n.issue || old.issue || '') + ((n.issue || old.issue) ? (st.callback ? ' (RETURN VISIT, same repair)' : '') + (st.moving ? ' (MOVING an earlier visit, take the old one off)' : '') : ''), phone: '' };
       const errs = checkPlace(brand, place, said), risky = !n.declined && (/baby|water/.test(n.risk || '') || !!hzNow || n.need === 'now') && !G.asksPrice(text), slotPick = pickSlot(open, n);
       const x = { now, open, visit, said, brand, lang };
       if (n.need === 'visit' || risky || st.emergency) conv.service_call = 1;
       if (!errs.length && (st.emergency || (risky && !slotPick))) {
         const r = await runTool(env, conv, { name: 'dispatch_now', args: { ...place, issue: `${place.issue || st.paged || 'urgent'}${/baby|water/.test(n.risk || '') ? ` (${n.risk})` : ''}` } }, x);
-        if (r.reply) return done(prefix + r.reply, r);
+        if (r.reply) return done(await withAnswer(r), r);
       } else if (!errs.length && slotPick && place.issue && !n.declined && n.need !== 'question' && !G.asksPrice(text)) {
         const r = await runTool(env, conv, { name: 'book_visit', args: { ...place, day: slotPick.day, window: slotPick.win } }, x);
-        if (r.reply) return done(prefix + r.reply, r);
+        if (r.reply) return done(await withAnswer(r), r);
       }
       // They asked for a time that is taken: offer the closest open ones straight away.
       if (n.day && n.window && !slotPick && !risky && !st.emergency && n.need === 'visit' && !n.declined && !G.asksPrice(text) && st.refused !== `${n.day}${n.window}` && /^\d{4}-\d\d-\d\d$/.test(n.day)) {
         st.refused = `${n.day}${n.window}`;
-        const near = [...open.filter((o) => o.day === n.day), ...open.filter((o) => o.day > n.day), ...open.filter((o) => o.day < n.day)].slice(0, 2).map((o) => `${dayLabel(o.day, lang)}, ${winText(o.win, lang)}`);
-        if (near.length) return done(prefix + (lang === 'es' ? `Esa hora no está disponible. Tengo ${near.join(' o ')}. ¿Cuál le conviene?` : `That time isn't open. The closest I have is ${near.join(', or ')}. Which works for you?`));
+        const gap = (o) => Math.abs(Date.parse(o.day) - Date.parse(n.day)), best = [...open].sort((p, q) => gap(p) - gap(q)), sun = dow(n.day) === 0;
+        const near = (sun ? [best.find((o) => o.day < n.day), best.find((o) => o.day > n.day)].filter(Boolean) : best.slice(0, 2)).map((o) => `${dayLabel(o.day, lang)}, ${winText(o.win, lang)}`);
+        if (near.length) return done(prefix + (lang === 'es' ? `${sun ? 'No agendamos visitas los domingos.' : 'Esa hora no está disponible.'} Tengo ${near.join(' o ')}. ¿Cuál le conviene?` : `${sun ? 'We don\'t book visits on Sundays.' : 'That time isn\'t open.'} The closest I have is ${near.join(', or ')}. Which works for you?`));
       }
       const missing = [!place.issue && 'what the problem is', !st.emergency && !risky && !slotPick && 'which open time they want (offer two)', !place.name && 'their name', ...errs.filter((e) => !/name/.test(e)).map((e) => (/address|street/.test(e) ? 'street number and street' : /city is/.test(e) ? 'city' : e)), !digits10(conv.phone) && !/\d{3}\D*\d{3}\D*\d{4}/.test(said) && 'callback number'].filter(Boolean);
       const got = Object.entries({ problem: place.issue, name: place.name, address: place.address, city: place.city, time: slotPick && `${slotPick.day} ${slotPick.win}` }).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('; ');
@@ -338,6 +386,7 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
     }
   }
   messages[0].content += need ? `\nNOTES SO FAR: ${need.got || 'nothing yet'}.\nSTILL MISSING: ${need.missing.join('; ') || 'nothing'}. Answer what they just said, ${need.declined ? 'they said no to a visit: do not offer one again.' : 'then ask only for the FIRST missing thing. Never ask for something in the notes.'}` : '';
+  if (st.moving && !visit) messages[0].content += '\nThey are moving a visit we cannot see here. Book the new time; our team takes the old one off the schedule. You do not know of any charge for moving it; our team will confirm.';
   if (prefix) messages[0].content += '\nThe safety advice was ALREADY SAID to the customer just before your reply. Do not repeat any of it. Write ONE short sentence of care plus ONE question.';
   let nudges = 0, acted = new Set(), late = false;
   try {
@@ -348,19 +397,22 @@ export async function handleTurn(env, conv, text, { now = Date.now(), photoNote 
       if (calls.length) {
         const c = calls[0];
         const r = await runTool(env, conv, c, { now, open, visit, said, brand, lang, busy });
-        if (r.reply) return done(prefix + r.reply, r);
+        if (r.reply) return done(await withAnswer(r), r);
         acted.add(c.name);
         messages.push({ role: 'assistant', content: out || '', tool_calls: [{ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args) } }] }, { role: 'tool', tool_call_id: c.id, content: r.result });
         continue;
       }
       const reply = clean(out, call);
-      const problem = (G.leaksNotes(reply) ? 'Write a normal reply to the customer in plain words.' : null) || G.dateProblem(reply, dow(local(now).day)) || G.priceProblem(reply, allowed, pairs) || G.brandProblem(brand, reply)
+      const problem = (G.leaksNotes(reply) ? 'Write a normal reply to the customer in plain words.' : null) || G.dateProblem(reply, dow(local(now).day)) || G.calendarProblem(reply, local(now).day) || G.priceProblem(reply, allowed, pairs) || G.brandProblem(brand, reply)
         || (!st.emergency && G.asksPrice(text) && !G.answersPrice(brand, reply) ? (brand === 'oc' ? 'They asked about price and you did not answer. Say the estimate is free and in writing and depends on size and materials, then ask one question.' : 'They asked about price and you did not answer. Give the closest full range from PRICE RANGES or MOST REPAIRS and the $49 service call that is waived with the repair, then ask one question.') : null)
+        || (st.callback && G.promisesFree(reply) ? 'Do not promise it is free. Say our 1-year workmanship warranty covers our work, the technician has to see if it is the same problem, and our team goes over any charge before work starts.' : null)
+        || (G.claimsCanceled(reply) && conv.outcome !== 'canceled' ? 'You did not cancel anything. You cannot see visits made before this conversation. Say you have noted it so our team takes the old one off the schedule.' : null)
+        || (G.asksProblem(reply) && (st.notes?.issue || (said.trim().split(/\s+/).length > 6 && /\b(heat\w*|furnace|a\/?c|cool\w*|cold|leak\w*|roof\w*|patio|pergola|shingle\w*|noise|blow\w*|smell\w*|tune|turn\w*|start\w*|remodel\w*|insulat\w*)\b/i.test(said))) ? 'They already told you the problem. Do not ask what it is. Answer them, then ask for the next missing thing.' : null)
         || (G.promisesTime(reply) ? 'You said someone is on the way or gave a time. You do not know that. Say our team has been alerted and will call, with no time.' : null)
         || (!visit && G.claimsBooked(reply) ? (st.need?.length ? `Nothing is booked yet, so do not say "you're set", "I have you down" or "booked". Say that time works, answer anything they just asked (if you are not sure, say so and that our team will tell them), then ask for ${st.need[0]}.` : 'Nothing is booked. If you have name, street address, city, problem and time, call book_visit now. Otherwise ask for the one missing thing.') : null)
         || (!visit && !st.paged && G.asksConfirm(reply) ? 'Do not ask them to confirm. If you have name, street number and street, city, problem and a time they chose, call book_visit now and it reads everything back. Otherwise ask for the one missing thing.' : null)
         || (!visit && !st.paged && known.city && known.address && /\?/.test(reply) && /\b(address|city|direcci[oó]n|ciudad)\b/i.test(reply.split(/(?<=[.!])\s/).at(-1)) ? `They already gave the address (${known.address}) and city (${known.city}). If you also have a name and a chosen time, call book_visit now. Otherwise ask only for what is missing.` : null)
-        || (digits10(conv.phone) && /\?/.test(reply) && /\b(phone|callback|contact) number|n[uú]mero de tel|best number|n[uú]mero para llamar/i.test(reply) ? `We already have their number, ${showPhone(conv.phone)}. Ask for something else that is missing, or call the booking tool.` : null)
+        || (!visit && digits10(conv.phone) && /\?/.test(reply) && /\b(phone|callback|contact) number|n[uú]mero de tel|best number|n[uú]mero para llamar/i.test(reply) ? `We already have their number, ${showPhone(conv.phone)}. Ask for something else that is missing, or call the booking tool.` : null)
         || (brand === 'shain' && /\b(club|member|membership|membres[ií]a|plan)/i.test(text) && (said_(reply, 15) || said_(reply, 34)) && !(said_(reply, 15) && said_(reply, 34) && said_(reply, 49)) ? 'Give all three Club prices: Allstar $15 a month per system, All-Pro $34, MVP $49, with a few words on what each adds.' : null)
         || (G.wrongReferral(brand, reply, said) ? 'That company does not do this job. Just say kindly that we do not do that kind of work.' : null)
         || (!st.paged && !visit && G.claimsPaged(reply) ? 'The team has not been told anything yet. Call dispatch_now, take_message or transfer_to_person, or ask for the one missing detail.' : null);
@@ -393,7 +445,7 @@ function safeReply(visit, conv, rows, open, text = '') {
   const need = conv.state.need;
   if (!visit && need && !conv.state.dispatchKey && !conv.state.emergency) { // ask for what is missing, never repeat an offer they already answered
     const es = conv.lang === 'es', first = need.find((x) => !/problem|open time/.test(x));
-    const lead = G.asksPrice(text) && conv.brand === 'shain' && /tune ?-?up|mantenimiento/i.test(text) && Date.now() < Date.parse('2027-02-01T06:00:00Z') ? (es ? 'El mantenimiento de calefacción cuesta $49.' : 'A heating tune-up is $49.') : G.asksPrice(text) ? '' : /\?|(^|[.!,] *)(can|could|do|does|is|are|will|would|what|how|when|who|why) (you|i|it|y'?all|there|that|this|your|they)\b/i.test(text) ? (es ? 'Buena pregunta. Nuestro equipo le contesta eso al confirmar la visita.' : 'Good question. Our team will answer that when they confirm your visit.') : '';
+    const lead = G.asksPrice(text) && conv.brand === 'shain' && /tune ?-?up|mantenimiento/i.test(text) && Date.now() < Date.parse('2027-02-01T06:00:00Z') ? (es ? 'El mantenimiento de calefacción cuesta $49.' : 'A heating tune-up is $49.') : G.asksPrice(text) ? (conv.brand === 'shain' && !/replac|new (system|unit|furnace)|install|insulat|club|plan|duct/i.test(text) ? (es ? 'La visita cuesta $49, sin costo si hace la reparación, y la mayoría de las reparaciones cuestan entre $102 y $1,600.' : 'The service call is $49, waived if you go ahead with the repair, and most repairs run $102 to $1,600.') : '') : /\?|(^|[.!,] *)(can|could|do|does|is|are|will|would|what|how|when|who|why) (you|i|it|y'?all|there|that|this|your|they)\b/i.test(text) ? (es ? 'Buena pregunta. Nuestro equipo le contesta eso al confirmar la visita.' : 'Good question. Our team will answer that when they confirm your visit.') : '';
     if (!need.some((x) => /open time/.test(x)) && first) return `${lead} ${L(/street|city/.test(first) ? T.ask.address : /name/.test(first) ? T.ask.name : T.ask.phone, conv.lang)}`.trim();
     if (lead && open.length) { const two = open.slice(0, 2).map((o) => `${dayLabel(o.day, conv.lang)}, ${winText(o.win, conv.lang)}`); return es ? `${lead} Tengo ${two.join(' o ')}. ¿Cuál le conviene?` : `${lead} I have ${two.join(', or ')}. Which works better?`; }
   }
@@ -416,7 +468,8 @@ async function handoff(env, conv, reason, now) {
 
 async function runTool(env, conv, c, x) {
   const { now, open, visit, said, brand, lang } = x, a = { ...c.args }, db = env.DB, st = conv.state;
-  for (const k of ['name', 'address', 'city']) if (k in a) a[k] = plain(a[k]);
+  for (const k of ['name', 'address', 'city']) if (k in a) { a[k] = plain(a[k]); if (a[k] === a[k].toLowerCase()) a[k] = a[k].replace(/(^|[\s-])\p{L}/gu, (x) => x.toUpperCase()); }
+  if (a.name) a.name = a.name.replace(/\s*\(.*$/, '');
   for (const k of ['issue', 'message', 'reason']) if (k in a) a[k] = plain(a[k], 300);
   const spoken = (p) => p && said.replace(/\D/g, '').includes(p);
   const slot = (day, win) => open.find((o) => o.day === day && o.win === win);
@@ -471,14 +524,16 @@ async function runTool(env, conv, c, x) {
     if (errs.length) return fail(errs);
     const key = norm(`${a.address}|${a.city}`).replace(/[^a-z0-9|]/g, '');
     if (st.dispatchKey === key) return { result: 'Already alerted, same address. Reply to what the customer just said.' };
+    const again = !!st.dispatchKey; st.dispatched = { name: a.name, city: a.city, issue: a.issue };
     st.dispatchKey = key; st.paged = String(a.issue || 'urgent call').slice(0, 120);
     if (!visit) conv.outcome = 'dispatched';
     await saveCustomer(db, conv, { ...a, phone: phone() }, now);
-    await alertTeam(env, conv, st.emergency ? 'emergency' : 'urgent', `${st.emergency ? 'EMERGENCY' : 'URGENT'}: ${a.name || 'no name'}, ${showPhone(phone())}, ${a.address}, ${a.city}. ${a.issue}`, now);
+    await alertTeam(env, conv, st.emergency ? 'emergency' : 'urgent', `${again ? 'CORRECTED ADDRESS. ' : ''}${st.emergency ? 'EMERGENCY' : 'URGENT'}: ${a.name || 'no name'}, ${showPhone(phone())}, ${a.address}, ${a.city}. ${a.issue}`, now);
     const fee = brand === 'shain' && isAfterHours(now) && !st.emergency;
     const at = `${a.address}, ${a.city}`, p = showPhone(phone()), es = lang === 'es';
     const cost = !fee ? '' : es ? ' La visita cuesta $49, sin costo si hace la reparación, más $139 por ser fuera de horario, sin costo para miembros del Allstar Club.' : ' The service call is $49, waived with the repair, plus the $139 after-hours fee, waived for Allstar Club members.';
-    return { reply: es ? `Ya avisé a nuestro equipo de guardia. Le van a llamar al ${p} sobre ${at}.${cost}${st.emergency ? ' Por favor quédese en un lugar seguro.' : ' ¿Está correcta la dirección?'}` : `I've alerted our on-call team. They'll call you at ${p} about ${at}.${cost}${st.emergency ? ' Please stay somewhere safe until then.' : ' Did I get that address right?'}` };
+    if (again) return { reply: es ? `Gracias, ya le mandé a nuestro equipo la dirección corregida: ${at}. Le van a llamar al ${p}.` : `Thanks, I've sent our team the corrected address: ${at}. They'll call you at ${p}.` };
+    return { reply: es ? `Ya avisé a nuestro equipo de guardia. Le van a llamar al ${p} sobre ${at}.${cost}${st.emergency ? ' ' + L(G.STAY[st.emergency] || G.STAY.gas, 'es') : ' ¿Está correcta la dirección?'}` : `I've alerted our on-call team. They'll call you at ${p} about ${at}.${cost}${st.emergency ? ' ' + L(G.STAY[st.emergency] || G.STAY.gas, 'en') : ' Did I get that address right?'}` };
   }
   if (c.name === 'take_message') {
     if ((st.messages = (st.messages || 0) + 1) > 3) return { result: 'The team already has your messages from this customer. Say so and close politely.' };

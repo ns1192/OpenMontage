@@ -101,3 +101,22 @@ test('expired offers are never quoted', async () => {
   assert.match(factsOn('oc', '2026-12-31'), /OFFER: 10% off/); assert.ok(!/10% off|\[until/.test(factsOn('oc', '2027-01-01')));
   assert.match(factsOn('shain', '2027-01-30'), /\nOFFERS through/); assert.ok(!/OFFERS through/.test(factsOn('shain', '2027-01-31'))); assert.match(factsOn('shain', '2027-01-31'), /TUNE-UP: .*\$49/); assert.ok(!/TUNE-UP:/.test(factsOn('shain', '2027-02-01'))); assert.match(factsOn('shain', '2027-02-28'), /giveaway/); assert.ok(!/giveaway/.test(factsOn('shain', '2027-03-01')));
 });
+
+test('rules learned from the second blind test', () => {
+  assert.equal(G.emergency('my co detector keeps chirping like once a min, everyones fine'), null); assert.ok(G.slowChirp('co detector keeps chirping like once a min')); assert.equal(G.emergency('co detector chirping once a minute and I have a headache'), 'co'); assert.equal(G.emergency('my co detector keeps chirping'), 'co');
+  assert.equal(G.emergency('theres water coming down the wall from my attic unit its going in the breaker box'), 'panel'); assert.equal(G.emergency('the electrical panel is buzzing'), 'panel'); assert.equal(G.emergency('I flipped the breaker and the heat came back'), null);
+  assert.ok(G.isSpanish('ola huele mucho a gas x el calenton q ago')); assert.ok(G.isSpanish('ok ya estamos afuera, mi abuela y ella'));
+  assert.ok(G.isCallback('yeah yall fixed my furnace couple months back and its doin the same thing again')); assert.ok(!G.isCallback('can you fix my furnace again sometime'));
+  assert.ok(G.promisesFree('so you will not be charged for the return visit')); assert.ok(G.claimsCanceled('your visit for today is cancelled')); assert.ok(!G.claimsCanceled('You can cancel any time by reply'));
+  assert.ok(G.isMoving('hi i have yall coming today at one but i gotta move it')); assert.ok(!G.isMoving('I need to get my heat going')); assert.ok(G.asksProblem('What is the specific problem you are having with the furnace?'));
+  assert.equal(heard('oc', 'yes hello i am wanting one patio cover for the back').name, undefined);
+  assert.ok(G.isQuestion('sachse. permit is needed or not?')); assert.ok(!G.isQuestion('leon matsuda'));
+});
+
+test('more rules from the second blind test', () => {
+  for (const t of ['ay señorita la alarma esa del mono oxido no para de sonar y mi niña vomitó', 'la alarma esa del monóxido no para de sonar', 'the alarm is going and my daughter threw up']) assert.equal(G.emergency(t), 'co', t);
+  assert.equal(G.emergency('my furnace is smoking'), 'fire'); assert.equal(G.emergency("my heat pump's a smokin out yonder in the yard then it quits"), null); assert.equal(G.hazard('my heat pumps a smokin out yonder in the yard'), 'smoke'); assert.equal(G.emergency('do you install carbon monoxide detectors'), null);
+  assert.equal(G.haggles('a mi vecino le cobraron 300'), 300); assert.equal(G.haggles('me lo dejan en 300 tambien?'), 300); assert.equal(G.haggles('I said 10 to 12'), 0); assert.equal(G.haggles('he said 1150 Bethany Road'), 0);
+  assert.ok(G.wantsCancel('tengo una cita para mañana y la quiero cancelar')); assert.ok(!G.wantsCancel('can I cancel the club plan'));
+  assert.ok(G.calendarProblem('this Saturday, January 11?', '2027-01-07')); assert.equal(G.calendarProblem('Saturday, January 9, 8 to 10', '2027-01-07'), null); assert.ok(G.calendarProblem('We can definitely come out this Sunday.', '2027-01-07')); assert.equal(G.calendarProblem("We don't book visits on Sundays.", '2027-01-07'), null);
+});

@@ -46,7 +46,7 @@ export async function alertTeam(env, conv, kind, body, now) {
     const capped = all.n >= 12 || same.n >= 2;
     if (capped) ring = false;
     // The owner's phone is for emergencies only. Everything else waits in the Inbox.
-    const page = ['emergency', 'urgent', 'cleared'].includes(kind);
+    const page = ['emergency', 'urgent', 'cleared', 'update'].includes(kind);
     delivery = !page ? 'saved in the Inbox' : capped ? 'saved here only: too many alerts in a short time' : to ? await sendText(env, { conv: conv.id, brand: conv.brand, phone: to, kind: 'alert', body: `[${BRANDS[conv.brand].short}] ${body}`, live, now }) : 'not sent: no alert number saved';
   }
   if (ring && (kind === 'emergency' || kind === 'urgent')) delivery = `text ${delivery}; call ${await ringTeam(env, conv, body)}`;
